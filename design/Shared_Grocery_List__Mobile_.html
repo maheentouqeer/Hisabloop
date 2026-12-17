@@ -1,0 +1,509 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HisabSaathi — Shared Grocery List (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="1791032639224334===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#1B6E42',
+        'on-success': '#FFFFFF',
+        'success-container': '#D3F3DF',
+        'on-success-container': '#0B3D22',
+        'warning': '#9A5B00',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FDE7C2',
+        'on-warning-container': '#4D2C00',
+        'light-primary': '#004526',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1B5E3A',
+        'light-on-primary-container': '#92D5A8',
+        'light-secondary': '#4B6452',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#CBE7D0',
+        'light-on-secondary-container': '#1E3526',
+        'light-tertiary': '#662731',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#823D47',
+        'light-on-tertiary-container': '#FFB2BA',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8FAF4',
+        'light-on-background': '#191C19',
+        'light-surface': '#F8FAF4',
+        'light-surface-dim': '#D8DBD5',
+        'light-surface-bright': '#F8FAF4',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F2F4EF',
+        'light-surface-container': '#ECEFE9',
+        'light-surface-container-high': '#E6E9E3',
+        'light-surface-container-highest': '#E1E3DE',
+        'light-on-surface': '#191C19',
+        'light-surface-variant': '#DCE5DB',
+        'light-on-surface-variant': '#404942',
+        'light-outline': '#707971',
+        'light-outline-variant': '#C0C9BF',
+        'light-inverse-surface': '#2E312E',
+        'light-inverse-on-surface': '#EFF2EC',
+        'light-inverse-primary': '#92D5A8',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#92D5A8',
+        'dark-on-primary': '#00391E',
+        'dark-primary-container': '#1B5E3A',
+        'dark-on-primary-container': '#92D5A8',
+        'dark-secondary': '#B2CDB7',
+        'dark-on-secondary': '#1E3526',
+        'dark-secondary-container': '#344C3B',
+        'dark-on-secondary-container': '#CEE9D3',
+        'dark-tertiary': '#FFB2BA',
+        'dark-on-tertiary': '#571C26',
+        'dark-tertiary-container': '#823D47',
+        'dark-on-tertiary-container': '#FFB2BA',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111411',
+        'dark-on-background': '#E1E3DE',
+        'dark-surface': '#111411',
+        'dark-surface-dim': '#111411',
+        'dark-surface-bright': '#363A36',
+        'dark-surface-container-lowest': '#0B0F0C',
+        'dark-surface-container-low': '#191C19',
+        'dark-surface-container': '#1D201D',
+        'dark-surface-container-high': '#272B27',
+        'dark-surface-container-highest': '#323632',
+        'dark-on-surface': '#E1E3DE',
+        'dark-surface-variant': '#404942',
+        'dark-on-surface-variant': '#C0C9BF',
+        'dark-outline': '#8A938A',
+        'dark-outline-variant': '#404942',
+        'dark-inverse-surface': '#E1E3DE',
+        'dark-inverse-on-surface': '#2E312E',
+        'dark-inverse-primary': '#296A45',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin-mobile': '16px',
+        'page-margin-desktop': '24px',
+      },
+      fontFamily: {
+        'display': ['"Alata"', 'sans-serif'],
+        'headline': ['"Alata"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '400' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'title-lg': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Alata&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    body { background-image: radial-gradient(at 8% 12%, rgba(203, 231, 208, 0.65) 0px, transparent 48%), radial-gradient(at 92% 28%, rgba(146, 213, 168, 0.35) 0px, transparent 45%), radial-gradient(at 50% 88%, rgba(203, 231, 208, 0.45) 0px, transparent 52%); background-attachment: fixed; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body min-h-screen">
+  <div class="min-h-screen w-full max-w-[390px] mx-auto flex flex-col pb-24">
+
+    <!-- Top App Bar (Shell Parity with HomeDashboardMobile) -->
+    <header class="sticky top-0 z-30 bg-light-surface/75 backdrop-blur-md border-b border-light-outline-variant/60 px-page-margin-mobile py-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <div class="w-9 h-9 rounded bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">account_balance_wallet</span>
+        </div>
+        <button type="button" aria-label="Switch workspace" class="inline-flex items-center gap-gutter-xs min-h-[40px] px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low/70 backdrop-blur-sm border border-light-outline-variant/60 text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change ease-state-change min-w-0">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg truncate">Khan Family Home</span>
+          <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant shrink-0" aria-hidden="true">expand_more</span>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-gutter-xs shrink-0">
+        <!-- COMPONENT: button-icon -->
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Notifications" class="relative inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-surface-container-lowest/75 backdrop-blur-md border border-light-outline-variant/60 text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+          <!-- COMPONENT: badge-dot -->
+          <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="Unread notifications" class="absolute top-2.5 right-2.5 inline-block w-2 h-2 rounded-full bg-light-error"></span>
+        </button>
+        <button type="button" aria-label="Account profile" class="w-10 h-10 rounded-full bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center font-label text-label-lg">
+          <span data-design-text-token="label-lg">TK</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 px-page-margin-mobile pt-gutter-lg flex flex-col gap-gutter-xl">
+
+      <!-- Page Header & Share Status -->
+      <section class="flex items-start justify-between gap-gutter-sm">
+        <div class="flex flex-col gap-gutter-xs">
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Shared grocery list</h1>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Synced with Ayesha &amp; Bilal</p>
+        </div>
+        <button type="button" class="inline-flex items-center gap-gutter-xs min-h-[40px] px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest/75 backdrop-blur-md border border-light-outline-variant/60 text-light-primary hover:bg-light-surface-container-low shrink-0">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">share</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Share</span>
+        </button>
+      </section>
+
+      <!-- Summary & Shopping Mode CTA Card -->
+      <article class="w-full bg-light-primary/90 backdrop-blur-md border border-light-on-primary/15 text-light-on-primary rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+        <div class="grid grid-cols-2 gap-gutter-md">
+          <div class="flex flex-col">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-primary-container">Estimated total</span>
+            <span id="gl-m-card-est" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-primary tabular-nums">Rs. 5,000</span>
+            <span id="gl-m-card-pending" data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-primary-container mt-gutter-xs">4 pending items</span>
+          </div>
+          <div class="flex flex-col border-l border-light-primary-container pl-gutter-md">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-primary-container">Purchased</span>
+            <span id="gl-m-card-purchased" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-primary tabular-nums">Rs. 1,180</span>
+            <span id="gl-m-card-bought" data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-primary-container mt-gutter-xs">2 items bought</span>
+          </div>
+        </div>
+
+        <footer class="pt-gutter-sm border-t border-light-primary-container flex items-center justify-between gap-gutter-sm">
+          <button id="gl-m-focus-add" type="button" class="inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-gutter-md py-gutter-sm rounded bg-light-primary-container text-light-on-primary hover:bg-light-secondary transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Add item</span>
+          </button>
+          <button type="button" class="flex-1 inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">shopping_cart</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Shopping mode</span>
+          </button>
+        </footer>
+      </article>
+
+      <!-- Quick Add Grocery Item Form -->
+      <section class="bg-light-surface-container-lowest/75 backdrop-blur-md border border-light-outline-variant/60 rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+        <header class="flex items-center justify-between">
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Quick add item</h2>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Optional note</span>
+        </header>
+        <div class="grid grid-cols-12 gap-gutter-sm">
+          <label class="col-span-12 flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Item name</span>
+            <input id="gl-m-name" type="text" placeholder="e.g. Basmati rice, Whole milk" class="min-h-[44px] w-full rounded bg-light-surface border border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none">
+          </label>
+          <label class="col-span-6 flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Qty / pack size</span>
+            <input id="gl-m-qty" type="text" placeholder="e.g. 5 kg bag" class="min-h-[44px] w-full rounded bg-light-surface border border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none">
+          </label>
+          <label class="col-span-6 flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Est. price (Rs.)</span>
+            <input id="gl-m-price" type="number" inputmode="numeric" placeholder="1800" class="min-h-[44px] w-full rounded bg-light-surface border border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface tabular-nums placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none">
+          </label>
+        </div>
+        <button id="gl-m-add-btn" type="button" class="w-full inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-gutter-lg py-gutter-sm rounded bg-light-secondary-container text-light-on-secondary-container hover:bg-light-surface-variant transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add_shopping_cart</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Add to shared list</span>
+        </button>
+      </section>
+
+      <!-- Pending Items Section -->
+      <section class="flex flex-col gap-gutter-md">
+        <header class="flex items-center justify-between">
+          <h2 id="gl-m-pending-count" data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface">To buy (4)</h2>
+          <span id="gl-m-pending-est" data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant tabular-nums">Est. Rs. 5,000</span>
+        </header>
+
+        <ul id="gl-m-pending-list" class="divide-y divide-light-outline-variant bg-light-surface-container-lowest/75 backdrop-blur-md border border-light-outline-variant/60 rounded-md">
+          <li data-price="1800" class="px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-sm transition-colors duration-state-change ease-state-change">
+            <div class="flex items-start gap-gutter-md min-w-0">
+              <button type="button" data-gl-check aria-label="Mark Rice as purchased" class="w-7 h-7 mt-0.5 rounded border-2 border-light-outline flex items-center justify-center shrink-0 hover:border-light-primary transition-colors duration-state-change ease-state-change"></button>
+              <div class="min-w-0">
+                <div class="flex items-center gap-gutter-xs">
+                  <p data-gl-title data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Rice</p>
+                  <span class="inline-flex items-center px-gutter-xs py-0.5 rounded bg-warning-container text-on-warning-container font-label text-label-sm">Priority</span>
+                </div>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">5 kg · Super Kernel · Ayesha</p>
+              </div>
+            </div>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface tabular-nums shrink-0">Rs. 1,800</span>
+          </li>
+
+          <li data-price="1650" class="px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-sm transition-colors duration-state-change ease-state-change">
+            <div class="flex items-start gap-gutter-md min-w-0">
+              <button type="button" data-gl-check aria-label="Mark Cooking oil as purchased" class="w-7 h-7 mt-0.5 rounded border-2 border-light-outline flex items-center justify-center shrink-0 hover:border-light-primary transition-colors duration-state-change ease-state-change"></button>
+              <div class="min-w-0">
+                <p data-gl-title data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Cooking oil</p>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">3 litres · 3x 1L pouch · Tariq</p>
+              </div>
+            </div>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface tabular-nums shrink-0">Rs. 1,650</span>
+          </li>
+
+          <li data-price="350" class="px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-sm transition-colors duration-state-change ease-state-change">
+            <div class="flex items-start gap-gutter-md min-w-0">
+              <button type="button" data-gl-check aria-label="Mark Sugar as purchased" class="w-7 h-7 mt-0.5 rounded border-2 border-light-outline flex items-center justify-center shrink-0 hover:border-light-primary transition-colors duration-state-change ease-state-change"></button>
+              <div class="min-w-0">
+                <p data-gl-title data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Sugar</p>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">2 kg · Added by Ayesha</p>
+              </div>
+            </div>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface tabular-nums shrink-0">Rs. 350</span>
+          </li>
+
+          <li data-price="1200" class="px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-sm transition-colors duration-state-change ease-state-change">
+            <div class="flex items-start gap-gutter-md min-w-0">
+              <button type="button" data-gl-check aria-label="Mark Milk as purchased" class="w-7 h-7 mt-0.5 rounded border-2 border-light-outline flex items-center justify-center shrink-0 hover:border-light-primary transition-colors duration-state-change ease-state-change"></button>
+              <div class="min-w-0">
+                <p data-gl-title data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Milk</p>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">4 litres · Fresh pack · Bilal</p>
+              </div>
+            </div>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface tabular-nums shrink-0">Rs. 1,200</span>
+          </li>
+        </ul>
+      </section>
+
+      <!-- Purchased Items Section -->
+      <section class="flex flex-col gap-gutter-md">
+        <header class="flex items-center justify-between">
+          <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface">Purchased (2)</h2>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-success tabular-nums">Actual Rs. 1,180</span>
+        </header>
+
+        <ul class="divide-y divide-light-outline-variant bg-light-surface-container-low/70 backdrop-blur-sm border border-light-outline-variant/60 rounded-md">
+          <li class="px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <span class="w-7 h-7 rounded bg-success text-on-success flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check</span>
+              </span>
+              <div class="min-w-0">
+                <p data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface-variant line-through">Tea leaves</p>
+                <p data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">450g pack · Est. Rs. 750</p>
+              </div>
+            </div>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-success tabular-nums shrink-0">Rs. 730</span>
+          </li>
+
+          <li class="px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <span class="w-7 h-7 rounded bg-success text-on-success flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check</span>
+              </span>
+              <div class="min-w-0">
+                <p data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface-variant line-through">Eggs</p>
+                <p data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">1 dozen · Est. Rs. 450</p>
+              </div>
+            </div>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-success tabular-nums shrink-0">Rs. 450</span>
+          </li>
+        </ul>
+
+        <button type="button" class="w-full inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-gutter-lg py-gutter-sm rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">receipt_long</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Record Rs. 1,180 as expense</span>
+        </button>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation (Shell Parity with HomeDashboardMobile, Grocery active) -->
+    <nav aria-label="Primary navigation" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-40 bg-light-surface-container-lowest/80 backdrop-blur-md border-t border-light-outline-variant/60 px-gutter-sm py-gutter-xs grid grid-cols-5 items-center">
+      <a href="#home" class="flex flex-col items-center justify-center min-h-[48px] text-light-on-surface-variant hover:text-light-on-surface">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">home</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Home</span>
+      </a>
+      <a href="#transactions" class="flex flex-col items-center justify-center min-h-[48px] text-light-on-surface-variant hover:text-light-on-surface">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">receipt_long</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">History</span>
+      </a>
+      <div class="flex items-center justify-center">
+        <button type="button" aria-label="Add transaction" class="w-12 h-12 rounded-full bg-light-primary text-light-on-primary shadow-sm flex items-center justify-center hover:bg-light-primary-container transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[26px]" aria-hidden="true">add</span>
+        </button>
+      </div>
+      <a href="#grocery" aria-current="page" class="flex flex-col items-center justify-center min-h-[48px] text-light-primary">
+        <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">shopping_basket</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Grocery</span>
+      </a>
+      <a href="#family" class="flex flex-col items-center justify-center min-h-[48px] text-light-on-surface-variant hover:text-light-on-surface">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">group</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Family</span>
+      </a>
+    </nav>
+
+    <div id="hs-toast" role="status" aria-live="polite" hidden class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-gutter-lg py-gutter-sm rounded-full bg-light-on-surface/90 backdrop-blur-md text-light-surface font-label text-label-md shadow-md whitespace-nowrap"></div>
+  </div>
+  <script>
+    (function () {
+      var list = document.getElementById('gl-m-pending-list');
+      var nameInput = document.getElementById('gl-m-name');
+      var qtyInput = document.getElementById('gl-m-qty');
+      var priceInput = document.getElementById('gl-m-price');
+      var addBtn = document.getElementById('gl-m-add-btn');
+      var focusAddBtn = document.getElementById('gl-m-focus-add');
+      var toast = document.getElementById('hs-toast');
+      var toastTimer;
+
+      function showToast(msg) {
+        if (!toast) return;
+        toast.textContent = msg;
+        toast.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toast.hidden = true; }, 2200);
+      }
+
+      function recalc() {
+        var rows = list.querySelectorAll('li');
+        var pendingCount = 0;
+        var pendingEst = 0;
+        var newlyBoughtCount = 0;
+        var newlyBoughtTotal = 0;
+        rows.forEach(function (li) {
+          var price = parseInt(li.getAttribute('data-price') || '0', 10) || 0;
+          if (li.getAttribute('data-checked') === 'true') {
+            newlyBoughtCount += 1;
+            newlyBoughtTotal += price;
+          } else {
+            pendingCount += 1;
+            pendingEst += price;
+          }
+        });
+        document.getElementById('gl-m-pending-count').textContent = 'To buy (' + pendingCount + ')';
+        document.getElementById('gl-m-pending-est').textContent = 'Est. Rs. ' + pendingEst.toLocaleString('en-US');
+        document.getElementById('gl-m-card-est').textContent = 'Rs. ' + pendingEst.toLocaleString('en-US');
+        document.getElementById('gl-m-card-pending').textContent = pendingCount + ' pending items';
+        document.getElementById('gl-m-card-purchased').textContent = 'Rs. ' + (1180 + newlyBoughtTotal).toLocaleString('en-US');
+        document.getElementById('gl-m-card-bought').textContent = (2 + newlyBoughtCount) + ' items bought';
+      }
+
+      function bindCheck(btn) {
+        btn.addEventListener('click', function () {
+          var li = btn.closest('li');
+          var title = li.querySelector('[data-gl-title]');
+          var checked = li.getAttribute('data-checked') === 'true';
+          if (checked) {
+            li.setAttribute('data-checked', 'false');
+            li.classList.remove('opacity-60');
+            btn.className = 'w-7 h-7 mt-0.5 rounded border-2 border-light-outline flex items-center justify-center shrink-0 hover:border-light-primary transition-colors duration-state-change ease-state-change';
+            btn.innerHTML = '';
+            if (title) title.classList.remove('line-through', 'text-light-on-surface-variant');
+          } else {
+            li.setAttribute('data-checked', 'true');
+            li.classList.add('opacity-60');
+            btn.className = 'w-7 h-7 mt-0.5 rounded bg-success text-on-success flex items-center justify-center shrink-0 transition-colors duration-state-change ease-state-change';
+            btn.innerHTML = '<span class="material-symbols-outlined text-[18px]" aria-hidden="true">check</span>';
+            if (title) title.classList.add('line-through', 'text-light-on-surface-variant');
+            showToast((title ? title.textContent : 'Item') + ' marked purchased');
+          }
+          recalc();
+        });
+      }
+
+      list.querySelectorAll('[data-gl-check]').forEach(bindCheck);
+
+      if (focusAddBtn && nameInput) {
+        focusAddBtn.addEventListener('click', function () {
+          nameInput.focus();
+          nameInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+      }
+
+      if (addBtn) {
+        addBtn.addEventListener('click', function () {
+          var name = (nameInput.value || '').trim();
+          if (!name) {
+            nameInput.focus();
+            showToast('Enter an item name first');
+            return;
+          }
+          var qty = (qtyInput.value || '').trim() || '1 pack';
+          var price = parseInt(priceInput.value || '0', 10) || 0;
+          var li = document.createElement('li');
+          li.setAttribute('data-price', String(price));
+          li.className = 'px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-sm transition-colors duration-state-change ease-state-change';
+          li.innerHTML =
+            '<div class="flex items-start gap-gutter-md min-w-0">' +
+              '<button type="button" data-gl-check aria-label="Mark item as purchased" class="w-7 h-7 mt-0.5 rounded border-2 border-light-outline flex items-center justify-center shrink-0 hover:border-light-primary transition-colors duration-state-change ease-state-change"></button>' +
+              '<div class="min-w-0">' +
+                '<p data-gl-title data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface"></p>' +
+                '<p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant"></p>' +
+              '</div>' +
+            '</div>' +
+            '<span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface tabular-nums shrink-0">Rs. ' + price.toLocaleString('en-US') + '</span>';
+          li.querySelector('[data-gl-title]').textContent = name;
+          li.querySelectorAll('p')[1].textContent = qty + ' · Added by Tariq';
+          bindCheck(li.querySelector('[data-gl-check]'));
+          list.prepend(li);
+          nameInput.value = '';
+          qtyInput.value = '';
+          priceInput.value = '';
+          recalc();
+          showToast('Added "' + name + '" to shared list');
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

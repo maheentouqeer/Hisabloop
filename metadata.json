@@ -1,0 +1,6 @@
+{
+  "name": "HisabSaathi",
+  "description": "Home and business financial platform for shared household budgets, grocery lists, daily shop sales, cash closing, and bilingual English and Roman Urdu AI transaction entry.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

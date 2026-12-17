@@ -1,0 +1,276 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HisabSaathi — Welcome &amp; Login (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="1791032639224334===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#1B6E42',
+        'on-success': '#FFFFFF',
+        'success-container': '#D3F3DF',
+        'on-success-container': '#0B3D22',
+        'warning': '#9A5B00',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FDE7C2',
+        'on-warning-container': '#4D2C00',
+        'light-primary': '#004526',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1B5E3A',
+        'light-on-primary-container': '#92D5A8',
+        'light-secondary': '#4B6452',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#CBE7D0',
+        'light-on-secondary-container': '#1E3526',
+        'light-tertiary': '#662731',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#823D47',
+        'light-on-tertiary-container': '#FFB2BA',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8FAF4',
+        'light-on-background': '#191C19',
+        'light-surface': '#F8FAF4',
+        'light-surface-dim': '#D8DBD5',
+        'light-surface-bright': '#F8FAF4',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F2F4EF',
+        'light-surface-container': '#ECEFE9',
+        'light-surface-container-high': '#E6E9E3',
+        'light-surface-container-highest': '#E1E3DE',
+        'light-on-surface': '#191C19',
+        'light-surface-variant': '#DCE5DB',
+        'light-on-surface-variant': '#404942',
+        'light-outline': '#707971',
+        'light-outline-variant': '#C0C9BF',
+        'light-inverse-surface': '#2E312E',
+        'light-inverse-on-surface': '#EFF2EC',
+        'light-inverse-primary': '#92D5A8',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#92D5A8',
+        'dark-on-primary': '#00391E',
+        'dark-primary-container': '#1B5E3A',
+        'dark-on-primary-container': '#92D5A8',
+        'dark-secondary': '#B2CDB7',
+        'dark-on-secondary': '#1E3526',
+        'dark-secondary-container': '#344C3B',
+        'dark-on-secondary-container': '#CEE9D3',
+        'dark-tertiary': '#FFB2BA',
+        'dark-on-tertiary': '#571C26',
+        'dark-tertiary-container': '#823D47',
+        'dark-on-tertiary-container': '#FFB2BA',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111411',
+        'dark-on-background': '#E1E3DE',
+        'dark-surface': '#111411',
+        'dark-surface-dim': '#111411',
+        'dark-surface-bright': '#363A36',
+        'dark-surface-container-lowest': '#0B0F0C',
+        'dark-surface-container-low': '#191C19',
+        'dark-surface-container': '#1D201D',
+        'dark-surface-container-high': '#272B27',
+        'dark-surface-container-highest': '#323632',
+        'dark-on-surface': '#E1E3DE',
+        'dark-surface-variant': '#404942',
+        'dark-on-surface-variant': '#C0C9BF',
+        'dark-outline': '#8A938A',
+        'dark-outline-variant': '#404942',
+        'dark-inverse-surface': '#E1E3DE',
+        'dark-inverse-on-surface': '#2E312E',
+        'dark-inverse-primary': '#296A45',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin-mobile': '16px',
+        'page-margin-desktop': '24px',
+      },
+      fontFamily: {
+        'display': ['"Alata"', 'sans-serif'],
+        'headline': ['"Alata"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '400' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'title-lg': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Alata&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    body { background-image: radial-gradient(at 8% 12%, rgba(203, 231, 208, 0.65) 0px, transparent 48%), radial-gradient(at 92% 28%, rgba(146, 213, 168, 0.35) 0px, transparent 45%), radial-gradient(at 50% 88%, rgba(203, 231, 208, 0.45) 0px, transparent 52%); background-attachment: fixed; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body min-h-screen">
+  <div class="min-h-screen w-full max-w-[390px] mx-auto px-page-margin-mobile py-gutter-xl flex flex-col justify-between gap-gutter-xl">
+
+    <!-- Brand Hero -->
+    <header class="flex flex-col gap-gutter-md pt-gutter-md">
+      <div class="flex items-center gap-gutter-sm">
+        <div class="w-11 h-11 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[24px]" aria-hidden="true">account_balance_wallet</span>
+        </div>
+        <div>
+          <span data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">HisabSaathi</span>
+          <p data-design-text-token="label-md" class="font-label text-label-md text-light-primary">Home &amp; Business Finance</p>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-gutter-xs">
+        <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface text-balance">Ghar ka hisaab, business ka hisaab — sab aik jagah.</h1>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">Track household expenses, shared family groceries, and daily shop sales in one simple web app.</p>
+      </div>
+    </header>
+
+    <!-- Auth Card -->
+    <main class="bg-light-surface-container-lowest/75 backdrop-blur-md border border-light-outline-variant/60 rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-lg">
+
+      <!-- Sign in / Sign up Toggle -->
+      <div class="grid grid-cols-2 gap-gutter-xs p-1 rounded bg-light-surface-container border border-light-outline-variant">
+        <button type="button" class="min-h-[44px] rounded bg-light-primary text-light-on-primary font-label text-label-lg">Sign in</button>
+        <button type="button" class="min-h-[44px] rounded text-light-on-surface-variant font-label text-label-lg hover:bg-light-surface-container-low">Create account</button>
+      </div>
+
+      <form class="flex flex-col gap-gutter-md">
+        <label class="flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Phone number or email</span>
+          <input type="text" value="tariq.khan@example.pk" placeholder="0300-1234567 or you@email.com" class="min-h-[48px] w-full rounded bg-light-surface border border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none">
+        </label>
+
+        <label class="flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Password</span>
+            <a href="#forgot-password" data-design-text-token="label-md" class="font-label text-label-md text-light-primary hover:underline">Forgot password?</a>
+          </div>
+          <div class="relative flex items-center">
+            <input type="password" value="••••••••••" class="min-h-[48px] w-full rounded bg-light-surface border border-light-outline-variant pl-gutter-md pr-12 py-gutter-sm font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none">
+            <button type="button" aria-label="Show password" class="absolute right-2 w-9 h-9 rounded flex items-center justify-center text-light-on-surface-variant hover:text-light-on-surface">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">visibility</span>
+            </button>
+          </div>
+        </label>
+
+        <!-- COMPONENT: button-primary -->
+        <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-[48px] px-gutter-xl py-gutter-md rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors duration-state-change ease-state-change mt-gutter-xs">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Sign in to HisabSaathi</span>
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_forward</span>
+        </button>
+      </form>
+
+    </main>
+
+    <!-- Dual-Mode Value Note -->
+    <footer class="flex flex-col gap-gutter-sm text-center pb-gutter-md">
+      <div class="grid grid-cols-2 gap-gutter-sm">
+        <div class="p-gutter-sm rounded bg-light-surface-container-low/70 backdrop-blur-sm border border-light-outline-variant/60 flex items-center justify-center gap-gutter-xs">
+          <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">home</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Home Mode</span>
+        </div>
+        <div class="p-gutter-sm rounded bg-light-surface-container-low/70 backdrop-blur-sm border border-light-outline-variant/60 flex items-center justify-center gap-gutter-xs">
+          <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">storefront</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Business Mode</span>
+        </div>
+      </div>
+      <p data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">One account works on phone, tablet, and desktop.</p>
+    </footer>
+
+  </div>
+
+  <script>
+    var authTabs = document.querySelectorAll('main > div.grid button');
+    var submitSpan = document.querySelector('main form button[data-component-id="button-primary"] span[data-design-text-token]');
+    if (authTabs.length === 2 && submitSpan) {
+      authTabs[0].addEventListener('click', function () {
+        authTabs[0].className = 'min-h-[44px] rounded bg-light-primary text-light-on-primary font-label text-label-lg';
+        authTabs[1].className = 'min-h-[44px] rounded text-light-on-surface-variant font-label text-label-lg hover:bg-light-surface-container-low';
+        submitSpan.textContent = 'Sign in to HisabSaathi';
+      });
+      authTabs[1].addEventListener('click', function () {
+        authTabs[1].className = 'min-h-[44px] rounded bg-light-primary text-light-on-primary font-label text-label-lg';
+        authTabs[0].className = 'min-h-[44px] rounded text-light-on-surface-variant font-label text-label-lg hover:bg-light-surface-container-low';
+        submitSpan.textContent = 'Create HisabSaathi account';
+      });
+    }
+    var eyeBtn = document.querySelector('button[aria-label="Show password"]');
+    var passInp = document.querySelector('input[type="password"]');
+    if (eyeBtn && passInp) {
+      eyeBtn.addEventListener('click', function () {
+        var isPass = passInp.type === 'password';
+        passInp.type = isPass ? 'text' : 'password';
+        eyeBtn.querySelector('span').textContent = isPass ? 'visibility_off' : 'visibility';
+      });
+    }
+  </script>
+
+
+</body></html>
