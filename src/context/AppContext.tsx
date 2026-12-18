@@ -387,8 +387,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const joinWorkspaceByCode = useCallback(
     (code: string) => {
-      const cleanCode = code.trim().toUpperCase();
-      if (cleanCode.length < 4) return false;
+      // Real codes are 8 letters/digits; ignore spaces or dashes people add.
+      const cleanCode = code.replace(/[\s-]/g, '').toUpperCase();
+      if (cleanCode.length !== 8) return false;
       backend
         .joinWorkspace(cleanCode)
         .then(openWorkspace)

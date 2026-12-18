@@ -16,6 +16,7 @@ import type {
 } from '../types.ts';
 import { getInitials } from '../utils/format.ts';
 import {
+  addDaysISO,
   monthKeyOf,
   monthRange,
   occurredAtFor,
@@ -591,6 +592,55 @@ export async function completeShoppingTrip(
     fail(moveError);
   }
   return total;
+}
+
+// ---------------------------------------------------------------------------
+// Workspace switcher cards
+// ---------------------------------------------------------------------------
+
+/** Pakistan-time start of a YYYY-MM-DD day, as a timestamp. */
+function karachiDayStart(iso: string): string {
+  return `${iso}T00:00:00+05:00`;
+}
+
+/**
+ * The one number each switcher card shows, for every workspace (not just the
+ * open one): a Home's expenses this month, a Shop's sales today.
+ */
+export async function loadWorkspaceCardStats(workspaces: Workspace[], monthKey: string): Promise<Record<string, number>> {
+  const homeIds = workspaces.filter((w) => w.mode === 'home').map((w) => w.id);
+  const shopIds = workspaces.filter((w) => w.mode === 'business').map((w) => w.id);
+  const { from, to } = monthRange(monthKey);
+  const today = todayISO();
+  const [home, shop] = await Promise.all([
+    homeIds.length
+      ? supabase
+          .from('transactions')
+          .select('workspace_id, amount')
+          .in('workspace_id', homeIds)
+          .eq('status', 'confirmed')
+          .eq('type', 'expense')
+          .gte('occurred_at', karachiDayStart(from))
+          .lt('occurred_at', karachiDayStart(addDaysISO(to, 1)))
+      : Promise.resolve({ data: [], error: null }),
+    shopIds.length
+      ? supabase
+          .from('transactions')
+          .select('workspace_id, amount')
+          .in('workspace_id', shopIds)
+          .eq('status', 'confirmed')
+          .eq('type', 'sale')
+          .gte('occurred_at', karachiDayStart(today))
+          .lt('occurred_at', karachiDayStart(addDaysISO(today, 1)))
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  fail(home.error);
+  fail(shop.error);
+  const totals: Record<string, number> = {};
+  for (const row of [...(home.data ?? []), ...(shop.data ?? [])]) {
+    totals[row.workspace_id] = (totals[row.workspace_id] ?? 0) + Number(row.amount);
+  }
+  return totals;
 }
 
 // ---------------------------------------------------------------------------
