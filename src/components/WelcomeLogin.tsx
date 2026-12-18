@@ -3,24 +3,37 @@ import { useApp } from '../context/AppContext.tsx';
 import { Icon } from './Icon.tsx';
 
 export const WelcomeLogin: React.FC = () => {
-  const { signIn, toast, showToast } = useApp();
+  const { signIn, signUp, toast, showToast } = useApp();
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
-  const [fullName, setFullName] = useState('Tariq Khan');
-  const [identifier, setIdentifier] = useState('tariq.khan@example.pk');
-  const [password, setPassword] = useState('hisabsaathi123');
+  const [fullName, setFullName] = useState('');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [showPwd, setShowPwd] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!identifier.trim()) {
-      showToast('Enter your phone number or email');
+    if (!/^\S+@\S+\.\S+$/.test(identifier.trim())) {
+      showToast('Enter a valid email address');
+      return;
+    }
+    if (password.length < 6) {
+      showToast('Password must be at least 6 characters');
       return;
     }
     if (mode === 'signup' && !fullName.trim()) {
       showToast('Enter your full name to create an account');
       return;
     }
-    signIn(identifier, mode === 'signup' ? fullName : undefined);
+    setBusy(true);
+    try {
+      if (mode === 'signup') await signUp(identifier, password, fullName);
+      else await signIn(identifier, password);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not sign in. Please try again.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -126,13 +139,14 @@ export const WelcomeLogin: React.FC = () => {
 
             <label className="flex flex-col gap-gutter-xs">
               <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                Phone number or email
+                Email
               </span>
               <input
-                type="text"
+                type="email"
+                autoComplete="email"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="0300-1234567 or you@email.com"
+                placeholder="you@email.com"
                 className="min-h-[48px] w-full rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
               />
             </label>
@@ -144,7 +158,7 @@ export const WelcomeLogin: React.FC = () => {
                 </span>
                 <button
                   type="button"
-                  onClick={() => showToast('Demo credentials are pre-filled: tariq.khan@example.pk')}
+                  onClick={() => showToast('Password reset is coming soon. Ask your workspace owner for help.')}
                   className="font-label text-label-md text-light-primary dark:text-dark-primary hover:underline"
                 >
                   Forgot password?
@@ -155,6 +169,7 @@ export const WelcomeLogin: React.FC = () => {
                   type={showPwd ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
                   className="min-h-[48px] w-full rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant pl-gutter-md pr-12 py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
                 />
                 <button
@@ -170,10 +185,11 @@ export const WelcomeLogin: React.FC = () => {
 
             <button
               type="submit"
-              className="w-full inline-flex items-center justify-center gap-gutter-sm min-h-[48px] px-gutter-xl py-gutter-md rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors duration-150 mt-gutter-xs"
+              disabled={busy}
+              className="disabled:opacity-60 w-full inline-flex items-center justify-center gap-gutter-sm min-h-[48px] px-gutter-xl py-gutter-md rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors duration-150 mt-gutter-xs"
             >
               <span className="font-label text-label-lg whitespace-nowrap">
-                {mode === 'signin' ? 'Sign in to HisabSaathi' : 'Create HisabSaathi account'}
+                {busy ? 'Please wait…' : mode === 'signin' ? 'Sign in to HisabSaathi' : 'Create HisabSaathi account'}
               </span>
               <Icon name="arrow_forward" className="text-[20px]" />
             </button>

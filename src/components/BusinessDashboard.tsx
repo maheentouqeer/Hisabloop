@@ -2,10 +2,10 @@ import React, { useMemo } from 'react';
 import { useApp } from '../context/AppContext.tsx';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
-
-const TODAY_ISO = '2026-12-17';
+import { addDaysISO, shortDayLabel, todayISO, weekdayLabel } from '../lib/dates.ts';
 
 export const BusinessDashboard: React.FC = () => {
+  const TODAY_ISO = todayISO();
   const {
     state,
     activeWorkspace,
@@ -49,7 +49,7 @@ export const BusinessDashboard: React.FC = () => {
       }
     }
 
-    const openingCash = activeWorkspace.openingCash || 10000;
+    const openingCash = activeWorkspace.openingCash;
     const expectedClosingCash = openingCash + cashSales - cashExpenses - cashPurchases;
 
     return {
@@ -65,15 +65,11 @@ export const BusinessDashboard: React.FC = () => {
   }, [businessTransactions, activeWorkspace.openingCash]);
 
   const sevenDayTrend = useMemo(() => {
-    const days = [
-      { iso: '2026-12-11', label: 'Mon', short: 'M' },
-      { iso: '2026-12-12', label: 'Tue', short: 'T' },
-      { iso: '2026-12-13', label: 'Wed', short: 'W' },
-      { iso: '2026-12-14', label: 'Thu', short: 'T' },
-      { iso: '2026-12-15', label: 'Fri', short: 'F' },
-      { iso: '2026-12-16', label: 'Sat', short: 'S' },
-      { iso: '2026-12-17', label: 'Today', short: 'T' },
-    ];
+    const days = [6, 5, 4, 3, 2, 1, 0].map((back) => {
+      const iso = addDaysISO(TODAY_ISO, -back);
+      const label = back === 0 ? 'Today' : weekdayLabel(iso);
+      return { iso, label, short: label[0] };
+    });
     const items = days.map((d) => {
       const amount = businessTransactions
         .filter((t) => t.dateISO === d.iso && t.type === 'Sale')
@@ -89,7 +85,7 @@ export const BusinessDashboard: React.FC = () => {
         heightPct: Math.max(10, Math.round((i.amount / maxVal) * 100)),
       })),
     };
-  }, [businessTransactions]);
+  }, [businessTransactions, TODAY_ISO]);
 
   const todayClosing = useMemo(
     () =>
@@ -110,7 +106,7 @@ export const BusinessDashboard: React.FC = () => {
             {activeWorkspace.name}
           </h1>
           <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Today, Dec 17 · Business Mode
+            Today, {shortDayLabel(TODAY_ISO)} · Business Mode
           </p>
         </div>
         {activeWorkspace.isSample && (

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { MONTH_OPTIONS } from '../data/sampleData.ts';
+import { MONTH_OPTIONS } from '../lib/dates.ts';
 import { useApp } from '../context/AppContext.tsx';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';

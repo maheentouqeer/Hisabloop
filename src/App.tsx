@@ -21,9 +21,17 @@ import { HouseholdView } from './components/HouseholdView.tsx';
 import { ReportsView } from './components/ReportsView.tsx';
 
 const AppRouter: React.FC = () => {
-  const { state, activeWorkspace } = useApp();
+  const { state, activeWorkspace, ready } = useApp();
 
-  if (!state.isAuthenticated) {
+  if (!ready) {
+    return (
+      <div className="min-h-screen flex items-center justify-center font-label text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        Loading HisabSaathi…
+      </div>
+    );
+  }
+
+  if (!state.isAuthenticated || !activeWorkspace.id) {
     return <WelcomeLogin />;
   }
 

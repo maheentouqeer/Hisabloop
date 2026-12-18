@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
+import { monthKeyOf, resolveDateISO } from '../lib/dates.ts';
 import type { PaymentMethod } from '../types.ts';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
@@ -7,11 +8,11 @@ import { Icon } from './Icon.tsx';
 export const RecordSaleView: React.FC = () => {
   const { state, activeWorkspace, setActiveView, addTransaction, showToast } = useApp();
 
-  const [amount, setAmount] = useState('2400');
-  const [costAmount, setCostAmount] = useState('1850');
-  const [description, setDescription] = useState('Cooking oil & sugar bundle');
-  const [quantity, setQuantity] = useState('2 items');
-  const [dateTimeLabel, setDateTimeLabel] = useState('Today, 2:55 PM');
+  const [amount, setAmount] = useState('');
+  const [costAmount, setCostAmount] = useState('');
+  const [description, setDescription] = useState('');
+  const [quantity, setQuantity] = useState('');
+  const [dateTimeLabel, setDateTimeLabel] = useState('Today');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash');
 
   const numericAmount = Math.max(0, Number(amount) || 0);
@@ -28,16 +29,16 @@ export const RecordSaleView: React.FC = () => {
       type: 'Sale',
       amount: numericAmount,
       costAmount: numericCost,
-      category: 'Daily sales',
+      category: 'Sales',
       description: description.trim() || 'Counter sale',
-      dateISO: '2026-12-17',
+      dateISO: resolveDateISO(dateTimeLabel),
       dateLabel: dateTimeLabel.trim() || 'Today',
       timeLabel: dateTimeLabel.includes(',') ? dateTimeLabel.split(',')[1]?.trim() : 'Now',
       memberName: state.user.name,
       scope: 'Shop register',
       paymentMethod,
       quantity: quantity.trim() || undefined,
-      monthKey: '2026-12',
+      monthKey: monthKeyOf(resolveDateISO(dateTimeLabel)),
     });
     setActiveView('dashboard');
   };

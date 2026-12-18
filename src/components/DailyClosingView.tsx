@@ -2,11 +2,11 @@ import React, { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
-
-const TODAY_ISO = '2026-12-17';
+import { shortDayLabel, todayISO } from '../lib/dates.ts';
 
 export const DailyClosingView: React.FC = () => {
   const { state, activeWorkspace, setActiveView, completeDailyClosing } = useApp();
+  const TODAY_ISO = todayISO();
 
   const cashSummary = useMemo(() => {
     const todayTx = state.transactions.filter(
@@ -28,7 +28,7 @@ export const DailyClosingView: React.FC = () => {
       }
     }
 
-    const openingCash = activeWorkspace.openingCash || 10000;
+    const openingCash = activeWorkspace.openingCash;
     const expectedClosingCash = openingCash + cashSales - cashExpenses - cashPurchases;
 
     return {
@@ -39,7 +39,7 @@ export const DailyClosingView: React.FC = () => {
       nonCashExcluded,
       expectedClosingCash,
     };
-  }, [state.transactions, activeWorkspace.id, activeWorkspace.openingCash]);
+  }, [state.transactions, activeWorkspace.id, activeWorkspace.openingCash, TODAY_ISO]);
 
   const existingTodayClosing = useMemo(
     () =>
@@ -81,7 +81,7 @@ export const DailyClosingView: React.FC = () => {
     completeDailyClosing({
       workspaceId: activeWorkspace.id,
       dateISO: TODAY_ISO,
-      dateLabel: 'Today, Dec 17',
+      dateLabel: `Today, ${shortDayLabel(TODAY_ISO)}`,
       openingCash: cashSummary.openingCash,
       cashSales: cashSummary.cashSales,
       cashExpenses: cashSummary.cashExpenses,
@@ -113,7 +113,7 @@ export const DailyClosingView: React.FC = () => {
               Daily closing
             </h1>
             <p className="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Dec 17 · {activeWorkspace.shortName}
+              {shortDayLabel(TODAY_ISO)} · {activeWorkspace.shortName}
             </p>
           </div>
         </div>

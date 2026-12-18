@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { MONTH_OPTIONS } from '../data/sampleData.ts';
+import { MONTH_OPTIONS, addDaysISO, shortDayLabel, todayISO } from '../lib/dates.ts';
 import { useApp } from '../context/AppContext.tsx';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
@@ -31,10 +31,10 @@ export const ReportsView: React.FC = () => {
       return workspaceTx.filter((t) => t.monthKey === state.selectedMonth);
     }
     if (bizPeriod === 'Daily') {
-      return workspaceTx.filter((t) => t.dateISO === '2026-12-17');
+      return workspaceTx.filter((t) => t.dateISO === todayISO());
     }
     if (bizPeriod === 'Weekly') {
-      return workspaceTx.filter((t) => t.dateISO >= '2026-12-11' && t.dateISO <= '2026-12-17');
+      return workspaceTx.filter((t) => t.dateISO >= addDaysISO(todayISO(), -6) && t.dateISO <= todayISO());
     }
     return workspaceTx.filter((t) => t.monthKey === state.selectedMonth);
   }, [workspaceTx, isBusiness, state.selectedMonth, bizPeriod]);
@@ -371,10 +371,10 @@ export const ReportsView: React.FC = () => {
   // BUSINESS REPORTS VIEW
   const periodLabel =
     bizPeriod === 'Daily'
-      ? 'Today, Dec 17'
+      ? `Today, ${shortDayLabel(todayISO())}`
       : bizPeriod === 'Weekly'
       ? 'Last 7 days'
-      : `${activeMonthObj.shortLabel} 2026`;
+      : activeMonthObj.label;
 
   return (
     <div className="px-page-margin-mobile pt-gutter-lg lg:p-0 flex flex-col gap-gutter-xl">

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
+import { longDayLabel, monthKeyOf, resolveDateISO, todayISO } from '../lib/dates.ts';
 import type { ExtractedTransaction, PaymentMethod, TransactionType, WorkspaceMode } from '../types.ts';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
@@ -40,6 +41,7 @@ export const AiAssistantView: React.FC = () => {
     showToast,
     aiDraftSentence,
     setAiDraftSentence,
+    matchCategory,
   } = useApp();
 
   const [sentence, setSentence] = useState(aiDraftSentence || 'Aaj 1200 ki bijli ka bill pay kiya.');
@@ -51,7 +53,7 @@ export const AiAssistantView: React.FC = () => {
   const [amount, setAmount] = useState('1200');
   const [txType, setTxType] = useState<TransactionType>('Expense');
   const [category, setCategory] = useState('Electricity & utilities');
-  const [dateLabel, setDateLabel] = useState('Today, Dec 17, 2026');
+  const [dateLabel, setDateLabel] = useState('Today');
   const [description, setDescription] = useState('Bijli ka bill (Electricity bill)');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash');
   const [confidence, setConfidence] = useState<'High' | 'Medium' | 'Low'>('High');
@@ -80,7 +82,7 @@ export const AiAssistantView: React.FC = () => {
         body: JSON.stringify({
           sentence: clean,
           activeMode: activeWorkspace.mode,
-          currentDate: 'Dec 17, 2026',
+          currentDate: longDayLabel(todayISO()),
         }),
       });
 
@@ -94,7 +96,7 @@ export const AiAssistantView: React.FC = () => {
       const validTypes: TransactionType[] = ['Expense', 'Income', 'Sale', 'Purchase'];
       setTxType(validTypes.includes(ext.type) ? ext.type : 'Expense');
       setCategory(ext.category || 'Other');
-      setDateLabel(ext.dateLabel || 'Today, Dec 17, 2026');
+      setDateLabel(ext.dateLabel || 'Today');
       setDescription(ext.description || clean);
       const validMethods: PaymentMethod[] = ['Cash', 'Bank / Card', 'JazzCash'];
       setPaymentMethod(validMethods.includes(ext.paymentMethod) ? ext.paymentMethod : 'Cash');
@@ -159,20 +161,21 @@ export const AiAssistantView: React.FC = () => {
     }
 
     const targetWs = state.workspaces.find((w) => w.id === targetWorkspaceId) || activeWorkspace;
-    const isYesterday = dateLabel.toLowerCase().includes('yesterday') || dateLabel.includes('16');
+    const dateISO = resolveDateISO(dateLabel);
 
     addTransaction({
       workspaceId: targetWs.id,
       type: txType,
       amount: numericAmount,
-      category: category.trim() || 'Other',
+      // Map the AI's wording ("Electricity & utilities") to a real backend category.
+      category: matchCategory(txType, category.trim() || 'Other'),
       description: description.trim() || submittedSentence,
-      dateISO: isYesterday ? '2026-12-16' : '2026-12-17',
+      dateISO,
       dateLabel: dateLabel.trim() || 'Today',
       memberName: state.user.name,
       scope: targetWs.mode === 'business' ? 'Shop register' : 'Shared household',
       paymentMethod,
-      monthKey: '2026-12',
+      monthKey: monthKeyOf(dateISO),
     });
 
     if (targetWs.id !== activeWorkspace.id) {

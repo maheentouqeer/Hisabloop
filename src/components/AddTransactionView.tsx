@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
+import { longDayLabel, monthKeyOf, resolveDateISO, todayISO } from '../lib/dates.ts';
 import type {
   ExtractedTransaction,
   PaymentMethod,
@@ -27,25 +28,6 @@ interface SpeechRecognitionLike {
   onend: (() => void) | null;
 }
 
-const HOME_CATEGORIES = [
-  'Groceries',
-  'Utilities',
-  'Education',
-  'Transport',
-  'Health',
-  'Income',
-  'Other',
-];
-
-const BUSINESS_CATEGORIES = [
-  'Shop utilities',
-  'Stock purchases',
-  'Daily sales',
-  'Staff & wages',
-  'Transport & delivery',
-  'Other',
-];
-
 export const AddTransactionView: React.FC = () => {
   const {
     state,
@@ -54,11 +36,11 @@ export const AddTransactionView: React.FC = () => {
     addTransaction,
     addTxInitialType,
     showToast,
+    categoryOptions,
+    matchCategory,
   } = useApp();
 
   const isBusiness = activeWorkspace.mode === 'business';
-  const categories = isBusiness ? BUSINESS_CATEGORIES : HOME_CATEGORIES;
-
   const [txType, setTxType] = useState<'Expense' | 'Income' | 'Purchase'>(
     isBusiness && addTxInitialType === 'Income' ? 'Expense' : addTxInitialType
   );
@@ -80,7 +62,7 @@ export const AddTransactionView: React.FC = () => {
       ? 'Shop utilities'
       : 'Groceries'
   );
-  const [dateLabel, setDateLabel] = useState('Dec 17, 2026');
+  const [dateLabel, setDateLabel] = useState(longDayLabel(todayISO()));
   const [description, setDescription] = useState(
     addTxInitialType === 'Purchase' ? 'Wholesale stock restock' : 'Grocery shopping'
   );
@@ -89,6 +71,11 @@ export const AddTransactionView: React.FC = () => {
     isBusiness ? 'Shop register' : 'Shared household'
   );
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash');
+
+  // Categories come from the backend; the dropdown shows (and we save) a
+  // valid one even if the current text is not in the list.
+  const categories = categoryOptions(txType);
+  const selectedCategory = categories.includes(category) ? category : categories[0] ?? 'Other';
 
   useEffect(() => {
     setTxType(addTxInitialType);
@@ -112,7 +99,7 @@ export const AddTransactionView: React.FC = () => {
         body: JSON.stringify({
           sentence: clean,
           activeMode: activeWorkspace.mode,
-          currentDate: 'Dec 17, 2026',
+          currentDate: longDayLabel(todayISO()),
         }),
       });
       const data = (await res.json()) as { extracted?: ExtractedTransaction; error?: string };
@@ -125,7 +112,7 @@ export const AddTransactionView: React.FC = () => {
       if (ext.type === 'Income' || ext.type === 'Purchase' || ext.type === 'Expense') {
         setTxType(ext.type);
       }
-      if (ext.category) setCategory(ext.category);
+      if (ext.category) setCategory(matchCategory(ext.type, ext.category));
       if (ext.dateLabel) setDateLabel(ext.dateLabel);
       if (ext.description) setDescription(ext.description);
       if (ext.paymentMethod) setPaymentMethod(ext.paymentMethod);
@@ -180,20 +167,20 @@ export const AddTransactionView: React.FC = () => {
     }
 
     const finalType: TransactionType = txType;
-    const isYesterday = dateLabel.toLowerCase().includes('16') || dateLabel.toLowerCase().includes('yesterday');
+    const dateISO = resolveDateISO(dateLabel);
 
     addTransaction({
       workspaceId: activeWorkspace.id,
       type: finalType,
       amount: numericAmount,
-      category: category.trim() || 'Other',
+      category: selectedCategory,
       description: description.trim() || `${finalType} entry`,
-      dateISO: isYesterday ? '2026-12-16' : '2026-12-17',
+      dateISO,
       dateLabel: dateLabel.trim() || 'Today',
       memberName,
       scope: isBusiness ? 'Shop register' : scope,
       paymentMethod,
-      monthKey: state.selectedMonth,
+      monthKey: monthKeyOf(dateISO),
     });
     setActiveView('dashboard');
   };
@@ -370,7 +357,7 @@ export const AddTransactionView: React.FC = () => {
               Category
             </span>
             <select
-              value={categories.includes(category) ? category : categories[0]}
+              value={selectedCategory}
               onChange={(e) => setCategory(e.target.value)}
               className="min-h-[44px] w-full rounded bg-light-surface-container-lowest/75 dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
             >

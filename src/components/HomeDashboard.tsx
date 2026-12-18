@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { MONTH_OPTIONS } from '../data/sampleData.ts';
+import { MONTH_OPTIONS } from '../lib/dates.ts';
 import { useApp } from '../context/AppContext.tsx';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
@@ -44,7 +44,7 @@ export const HomeDashboard: React.FC = () => {
       }
     }
 
-    const budgetLimit = activeWorkspace.monthlyBudgetLimit || 85000;
+    const budgetLimit = activeWorkspace.monthlyBudgetLimit || 0;
     const remainingBudget = budgetLimit - expenses;
     const usedPercent = budgetLimit > 0 ? Math.min(100, Math.round((expenses / budgetLimit) * 100)) : 0;
     const netSavings = income - expenses;
@@ -64,11 +64,7 @@ export const HomeDashboard: React.FC = () => {
   }, [monthTransactions, activeWorkspace.monthlyBudgetLimit]);
 
   const monthlySeries = useMemo(() => {
-    const orderedMonths = [
-      { key: '2026-10', label: 'Oct' },
-      { key: '2026-11', label: 'Nov' },
-      { key: '2026-12', label: 'Dec' },
-    ];
+    const orderedMonths = [...MONTH_OPTIONS].reverse().map((m) => ({ key: m.key, label: m.shortLabel }));
     const rows = orderedMonths.map((m) => {
       let inc = 0;
       let exp = 0;

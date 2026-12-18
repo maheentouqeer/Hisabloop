@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
+import { todayISO } from '../lib/dates.ts';
 import type { WorkspaceMode } from '../types.ts';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
@@ -55,7 +56,7 @@ export const WorkspaceSwitcherView: React.FC = () => {
       return `${memberCount} member${memberCount === 1 ? '' : 's'} · Budget ${formatRs(remaining)} left`;
     }
     const todaySales = state.transactions
-      .filter((t) => t.workspaceId === wsId && t.dateISO === '2026-12-17' && t.type === 'Sale')
+      .filter((t) => t.workspaceId === wsId && t.dateISO === todayISO() && t.type === 'Sale')
       .reduce((s, t) => s + t.amount, 0);
     return `Today's sales ${formatRs(todaySales)}`;
   };
