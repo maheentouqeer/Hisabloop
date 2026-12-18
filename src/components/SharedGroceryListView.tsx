@@ -59,7 +59,7 @@ export const SharedGroceryListView: React.FC = () => {
     e.preventDefault();
     const cleanName = name.trim();
     if (!cleanName) {
-      showToast('Enter an item name first');
+      showToast('Enter an item name first', 'error');
       return;
     }
     addGroceryItem({
@@ -76,6 +76,7 @@ export const SharedGroceryListView: React.FC = () => {
     });
     setName('');
     setQuantity('');
+    setUnit('kg');
     setEstimatedPrice('');
     setNote('');
     setPriority(false);

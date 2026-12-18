@@ -91,7 +91,7 @@ export const ReportsView: React.FC = () => {
       income,
       expenses,
       net: income - expenses,
-      entryCount: periodTx.length,
+      entryCount: periodTx.filter((t) => t.type !== 'Income').length,
       sharedOut,
       personalOut,
       sharedPct,

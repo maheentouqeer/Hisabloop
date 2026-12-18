@@ -86,7 +86,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       case 'grocery':
         return {
           title: 'Shared grocery list',
-          subtitle: `${activeWorkspace.name} · Synced across ${activeWorkspace.members.length} family phones`,
+          subtitle: `${activeWorkspace.name} · Synced across ${activeWorkspace.members.length} family ${activeWorkspace.members.length === 1 ? 'phone' : 'phones'}`,
         };
       case 'shopping':
         return {
@@ -785,7 +785,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 lg:left-auto lg:translate-x-0 lg:right-6 z-50 w-[calc(100%-32px)] max-w-[358px] lg:w-auto px-gutter-lg py-gutter-md rounded-md bg-light-inverse-surface text-light-inverse-on-surface shadow-md flex items-center justify-between gap-gutter-sm"
         >
           <span className="font-label text-label-md">{toast.message}</span>
-          <Icon name="check_circle" className="text-[18px] text-light-inverse-primary shrink-0" />
+          {toast.kind === 'error' ? (
+            <Icon name="error" className="text-[18px] text-light-error-container shrink-0" />
+          ) : (
+            <Icon name="check_circle" className="text-[18px] text-light-inverse-primary shrink-0" />
+          )}
         </div>
       )}
     </div>

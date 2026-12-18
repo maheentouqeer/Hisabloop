@@ -76,7 +76,7 @@ export const DailyClosingView: React.FC = () => {
 
   const handleCompleteClosing = () => {
     if (!hasCount) {
-      showToast('Count the cash in the drawer and enter the amount first');
+      showToast('Count the cash in the drawer and enter the amount first', 'error');
       return;
     }
     const nowTime = new Date().toLocaleTimeString('en-US', {

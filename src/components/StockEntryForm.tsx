@@ -86,7 +86,7 @@ export const StockEntryForm: React.FC<{ kind: Kind }> = ({ kind }) => {
 
   const createInlineProduct = async () => {
     if (!newName.trim() || newProductFor === null) {
-      showToast('Enter the product name');
+      showToast('Enter the product name', 'error');
       return;
     }
     const id = await addProduct({ name: newName, unit: newUnit });
@@ -104,19 +104,19 @@ export const StockEntryForm: React.FC<{ kind: Kind }> = ({ kind }) => {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     for (const l of parsed) {
-      if (!l.product) return showToast('Pick a product on every line');
-      if (l.qty <= 0) return showToast(`Enter a quantity for ${l.product.name}`);
-      if (isSale && l.price <= 0) return showToast(`Enter a selling price for ${l.product.name}`);
+      if (!l.product) return showToast('Pick a product on every line', 'error');
+      if (l.qty <= 0) return showToast(`Enter a quantity for ${l.product.name}`, 'error');
+      if (isSale && l.price <= 0) return showToast(`Enter a selling price for ${l.product.name}`, 'error');
     }
     if (isSale) {
       for (const [id, qty] of askedQty) {
         const p = byId.get(id)!;
         if (qty > p.currentQty) {
-          return showToast(`Only ${formatQty(p.currentQty)} ${p.unit} of ${p.name} in stock`);
+          return showToast(`Only ${formatQty(p.currentQty)} ${p.unit} of ${p.name} in stock`, 'error');
         }
       }
     }
-    if (grandTotal <= 0) return showToast('The total must be greater than Rs. 0');
+    if (grandTotal <= 0) return showToast('The total must be greater than Rs. 0', 'error');
 
     setBusy(true);
     const ok = await recordStockEntry(kind, {

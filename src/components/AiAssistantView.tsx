@@ -119,7 +119,10 @@ export const AiAssistantView: React.FC = () => {
   const [submittedSentence, setSubmittedSentence] = useState('');
   // Thumbnail of the receipt photo the current entries came from.
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  // Camera opens the phone camera; gallery picks a saved photo (desktop: file picker).
+  const cameraInputRef = useRef<HTMLInputElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
+  const [photoMenuOpen, setPhotoMenuOpen] = useState(false);
   const [isExtracting, setIsExtracting] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -254,7 +257,14 @@ export const AiAssistantView: React.FC = () => {
     }
   };
 
-  const openPhotoPicker = () => photoInputRef.current?.click();
+  const openPhotoPicker = () => {
+    setPhotoMenuOpen(false);
+    photoInputRef.current?.click();
+  };
+  const openCamera = () => {
+    setPhotoMenuOpen(false);
+    cameraInputRef.current?.click();
+  };
 
   const voice = useVoiceInput(
     (text) => {
@@ -325,6 +335,15 @@ export const AiAssistantView: React.FC = () => {
     return null;
   };
 
+  // A warning, not a problem: selling below cost is allowed but usually a mistake.
+  const belowCostOf = (d: Draft): string | null => {
+    if (d.type !== 'Sale' || !d.productId) return null;
+    const p = productById.get(d.productId);
+    const price = num(d.unitPrice);
+    if (!p || p.avgUnitCost <= 0 || price <= 0 || price >= p.avgUnitCost) return null;
+    return `Selling below cost: costs ${formatRs(p.avgUnitCost)}, selling at ${formatRs(price)} (loss ${formatRs(p.avgUnitCost - price)} each)`;
+  };
+
   const problems = included.filter((d) => problemOf(d));
   const grandTotal = included.reduce((s, d) => s + draftTotal(d), 0);
 
@@ -339,7 +358,7 @@ export const AiAssistantView: React.FC = () => {
   const handleSave = async () => {
     if (!drafts || included.length === 0) return;
     if (problems.length > 0) {
-      showToast('Fix the entries marked in red first');
+      showToast('Fix the entries marked in red first', 'error');
       return;
     }
     const batch: { draft: Draft; entry: AiSaveEntry }[] = included.map((d) => {
@@ -401,7 +420,7 @@ export const AiAssistantView: React.FC = () => {
     const failedKeys = new Set(result.failed.map((i) => batch[i].draft.key));
     setDrafts((prev) => (prev ? prev.filter((d) => !d.include || failedKeys.has(d.key)) : prev));
     setSaveErrors(result.errors);
-    if (result.saved > 0) showToast(`Saved ${result.saved}, ${result.failed.length} could not be saved`);
+    if (result.saved > 0) showToast(`Saved ${result.saved}, ${result.failed.length} could not be saved`, 'error');
   };
 
   // ---- Rendering -----------------------------------------------------------
@@ -664,6 +683,12 @@ export const AiAssistantView: React.FC = () => {
             {problem}
           </p>
         )}
+        {!problem && d.include && belowCostOf(d) && (
+          <p className="font-label text-label-md text-light-error dark:text-dark-error flex items-center gap-1">
+            <Icon name="warning" className="text-[16px]" />
+            {belowCostOf(d)}
+          </p>
+        )}
       </li>
     );
   };
@@ -725,9 +750,20 @@ export const AiAssistantView: React.FC = () => {
               ref={photoInputRef}
               type="file"
               accept="image/*"
-              capture="environment"
               className="hidden"
               aria-label="Receipt photo"
+              onChange={(e) => {
+                handlePhoto(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              aria-label="Take a receipt photo"
               onChange={(e) => {
                 handlePhoto(e.target.files?.[0]);
                 e.target.value = '';
@@ -912,15 +948,38 @@ export const AiAssistantView: React.FC = () => {
           aria-label="What happened" dir="auto"
           className="min-h-[44px] flex-1 min-w-0 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg py-gutter-xs font-body text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
         />
-        <button
-          type="button"
-          disabled={isExtracting}
-          onClick={openPhotoPicker}
-          aria-label="Take a receipt photo"
-          className="w-11 h-11 rounded-full flex items-center justify-center shrink-0 bg-light-secondary-container text-light-on-secondary-container disabled:opacity-60"
-        >
-          <Icon name="photo_camera" className="text-[20px]" />
-        </button>
+        <div className="relative shrink-0">
+          <button
+            type="button"
+            disabled={isExtracting}
+            onClick={() => setPhotoMenuOpen((open) => !open)}
+            aria-label="Receipt photo"
+            aria-expanded={photoMenuOpen}
+            className="w-11 h-11 rounded-full flex items-center justify-center bg-light-secondary-container text-light-on-secondary-container disabled:opacity-60"
+          >
+            <Icon name="photo_camera" className="text-[20px]" />
+          </button>
+          {photoMenuOpen && (
+            <div className="absolute bottom-full left-0 mb-gutter-sm w-52 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant shadow-lg overflow-hidden">
+              <button
+                type="button"
+                onClick={openCamera}
+                className="w-full flex items-center gap-gutter-sm min-h-[44px] px-gutter-md text-left font-label text-label-lg text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant"
+              >
+                <Icon name="photo_camera" className="text-[20px]" />
+                Take photo
+              </button>
+              <button
+                type="button"
+                onClick={openPhotoPicker}
+                className="w-full flex items-center gap-gutter-sm min-h-[44px] px-gutter-md text-left font-label text-label-lg text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant border-t border-light-outline-variant/60 dark:border-dark-outline-variant"
+              >
+                <Icon name="photo_library" className="text-[20px]" />
+                Choose from gallery
+              </button>
+            </div>
+          )}
+        </div>
         <VoiceLangButton
           lang={voice.lang}
           onChange={voice.setLang}

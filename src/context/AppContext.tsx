@@ -24,9 +24,12 @@ type CategoryRow = Database['public']['Tables']['categories']['Row'];
 // Only UI preferences live in the browser; all records live in Supabase.
 const PREFS_KEY = 'hisabsaathi_prefs_v2';
 
+export type ToastKind = 'success' | 'error';
+
 interface ToastState {
   message: string;
   visible: boolean;
+  kind: ToastKind;
 }
 
 interface AppContextValue {
@@ -37,7 +40,8 @@ interface AppContextValue {
   /** True while a workspace's records are being (re)loaded. */
   loading: boolean;
   toast: ToastState;
-  showToast: (message: string) => void;
+  /** kind 'error' shows a warning icon instead of the green tick. */
+  showToast: (message: string, kind?: ToastKind) => void;
   setActiveView: (view: AppView) => void;
   setSelectedMonth: (monthKey: string) => void;
   toggleDarkMode: () => void;
@@ -94,14 +98,31 @@ const EMPTY_WORKSPACE: Workspace = {
   members: [],
 };
 
-function loadPrefs(): { darkMode: boolean; activeWorkspaceId: string } {
+const VIEWS: AppView[] = [
+  'dashboard', 'transactions', 'grocery', 'shopping', 'budget', 'household', 'reports', 'ai-assistant',
+  'add-transaction', 'record-sale', 'record-purchase', 'products', 'daily-closing', 'workspace-switcher',
+];
+
+function loadPrefs(): { darkMode: boolean; activeWorkspaceId: string; activeView: AppView } {
+  // Demo data from the early mock-up; the app now reads everything from Supabase.
+  try {
+    localStorage.removeItem('hisabsaathi_state_v1');
+  } catch {
+    // Ignore storage errors.
+  }
+  const prefs = { darkMode: false, activeWorkspaceId: '', activeView: 'dashboard' as AppView };
   try {
     const raw = localStorage.getItem(PREFS_KEY);
-    if (raw) return { darkMode: false, activeWorkspaceId: '', ...JSON.parse(raw) };
+    if (raw) {
+      const saved = JSON.parse(raw);
+      if (typeof saved.darkMode === 'boolean') prefs.darkMode = saved.darkMode;
+      if (typeof saved.activeWorkspaceId === 'string') prefs.activeWorkspaceId = saved.activeWorkspaceId;
+      if (VIEWS.includes(saved.activeView)) prefs.activeView = saved.activeView;
+    }
   } catch {
     // Ignore unreadable preferences.
   }
-  return { darkMode: false, activeWorkspaceId: '' };
+  return prefs;
 }
 
 function initialState(): AppState {
@@ -111,7 +132,8 @@ function initialState(): AppState {
     user: { id: '', name: '', emailOrPhone: '', initials: '' },
     workspaces: [],
     activeWorkspaceId: prefs.activeWorkspaceId,
-    activeView: 'dashboard',
+    // Reopen the page you were on (falls back to the dashboard if the workspace changed).
+    activeView: prefs.activeView,
     selectedMonth: MONTH_OPTIONS[0].key,
     darkMode: prefs.darkMode,
     transactions: [],
@@ -122,7 +144,9 @@ function initialState(): AppState {
 }
 
 function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : 'Something went wrong. Please try again.';
+  if (!(err instanceof Error)) return 'Something went wrong. Please try again.';
+  // The backend says "Voiding"; on screen the button is "Delete".
+  return err.message.replace(/^Voiding would reduce stock below zero for (.+?)\.?$/, 'Deleting this would make $1 stock go below zero.');
 }
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -137,7 +161,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [categories, setCategories] = useState<CategoryRow[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [dataVersion, setDataVersion] = useState(0);
-  const [toast, setToast] = useState<ToastState>({ message: '', visible: false });
+  const [toast, setToast] = useState<ToastState>({ message: '', visible: false, kind: 'success' });
   // A sentence handed to the AI screen to read straight away ('' = none).
   const [aiDraftSentence, setAiDraftSentence] = useState('');
   const [addTxInitialType, setAddTxInitialType] = useState<'Expense' | 'Income' | 'Purchase'>('Expense');
@@ -153,19 +177,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       localStorage.setItem(
         PREFS_KEY,
-        JSON.stringify({ darkMode: state.darkMode, activeWorkspaceId: state.activeWorkspaceId })
+        JSON.stringify({ darkMode: state.darkMode, activeWorkspaceId: state.activeWorkspaceId, activeView: state.activeView })
       );
     } catch {
       // Ignore storage quota errors.
     }
-  }, [state.darkMode, state.activeWorkspaceId]);
+  }, [state.darkMode, state.activeWorkspaceId, state.activeView]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', state.darkMode);
   }, [state.darkMode]);
 
-  const showToast = useCallback((message: string) => {
-    setToast({ message, visible: true });
+  const showToast = useCallback((message: string, kind: ToastKind = 'success') => {
+    setToast({ message, visible: true, kind });
   }, []);
 
   useEffect(() => {
@@ -216,6 +240,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       activeWorkspaceId: loaded.workspaces.some((w) => w.id === prev.activeWorkspaceId)
         ? prev.activeWorkspaceId
         : loaded.workspaces[0]?.id ?? '',
+      // A saved page belongs to the saved workspace; with another one, start on its dashboard.
+      activeView: loaded.workspaces.some((w) => w.id === prev.activeWorkspaceId) ? prev.activeView : 'dashboard',
     }));
     setWorkspacesLoaded(true);
     setWorkspacesVersion((v) => v + 1);
@@ -249,7 +275,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         workspaces: prev.workspaces.map((w) => (w.id === ws.id ? { ...w, openingCash } : w)),
       }));
     } catch (err) {
-      if (seq === loadSeq.current) showToast(errorMessage(err));
+      if (seq === loadSeq.current) showToast(errorMessage(err), 'error');
     } finally {
       if (seq === loadSeq.current) setLoading(false);
     }
@@ -268,7 +294,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
     loadWorkspaces().catch((err) => {
-      showToast(errorMessage(err));
+      showToast(errorMessage(err), 'error');
       setWorkspacesLoaded(true);
     });
   }, [sessionChecked, session, loadWorkspaces, showToast]);
@@ -284,7 +310,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const refreshData = useCallback(() => {
     loadWorkspaces()
       .then(() => loadActiveData())
-      .catch((err) => showToast(errorMessage(err)));
+      .catch((err) => showToast(errorMessage(err), 'error'));
   }, [loadWorkspaces, loadActiveData, showToast]);
 
   // ---- Derived -----------------------------------------------------------
@@ -314,7 +340,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (successMessage) showToast(successMessage);
         await loadActiveData();
       } catch (err) {
-        showToast(errorMessage(err));
+        showToast(errorMessage(err), 'error');
       }
     },
     [loadActiveData, showToast]
@@ -359,7 +385,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const signOut = useCallback(() => {
-    supabase.auth.signOut().catch((err) => showToast(errorMessage(err)));
+    supabase.auth.signOut().catch((err) => showToast(errorMessage(err), 'error'));
   }, [showToast]);
 
   // ---- Workspaces --------------------------------------------------------
@@ -400,7 +426,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .createWorkspace(cleanName, mode, mode === 'business' ? initialAmount : 0)
         .then(openWorkspace)
         .then(() => showToast(`Created ${cleanName}`))
-        .catch((err) => showToast(errorMessage(err)));
+        .catch((err) => showToast(errorMessage(err), 'error'));
     },
     [openWorkspace, showToast]
   );
@@ -414,7 +440,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .joinWorkspace(cleanCode)
         .then(openWorkspace)
         .then(() => showToast('Joined workspace'))
-        .catch((err) => showToast(errorMessage(err)));
+        .catch((err) => showToast(errorMessage(err), 'error'));
       return true;
     },
     [openWorkspace, showToast]
@@ -487,7 +513,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...prev,
         groceryItems: prev.groceryItems.map((g) => (g.id === id ? { ...g, actualPrice: price } : g)),
       }));
-      backend.updateGroceryItem(item, { actualPrice: price }).catch((err) => showToast(errorMessage(err)));
+      backend.updateGroceryItem(item, { actualPrice: price }).catch((err) => showToast(errorMessage(err), 'error'));
     },
     [state.groceryItems, showToast]
   );
@@ -532,7 +558,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         await loadActiveData();
         return true;
       } catch (err) {
-        showToast(errorMessage(err));
+        showToast(errorMessage(err), 'error');
         return false;
       }
     },
@@ -551,7 +577,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addProduct = useCallback(
     async (input: backend.ProductInput) => {
       if (sameNameProduct(input.name)) {
-        showToast(`You already have a product called ${input.name.trim()}`);
+        showToast(`You already have a product called ${input.name.trim()}`, 'error');
         return null;
       }
       try {
@@ -560,7 +586,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         showToast(`Added product ${input.name.trim()}`);
         return id;
       } catch (err) {
-        showToast(errorMessage(err));
+        showToast(errorMessage(err), 'error');
         return null;
       }
     },
@@ -570,7 +596,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateProduct = useCallback(
     async (productId: string, input: backend.ProductInput) => {
       if (sameNameProduct(input.name, productId)) {
-        showToast(`You already have a product called ${input.name.trim()}`);
+        showToast(`You already have a product called ${input.name.trim()}`, 'error');
         return false;
       }
       return submit(() => backend.updateProduct(productId, input), 'Product updated');

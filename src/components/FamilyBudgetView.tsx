@@ -90,7 +90,7 @@ export const FamilyBudgetView: React.FC = () => {
 
     const limit = activeWorkspace.monthlyBudgetLimit || 0;
     const remaining = limit - spent;
-    const pctUsed = limit > 0 ? Math.min(100, Math.round((spent / limit) * 100)) : 0;
+    const pctUsed = limit > 0 ? Math.round((spent / limit) * 100) : 0;
 
     const allCategoryNames = Array.from(
       new Set([...Object.keys(mergedCategoryLimits), ...Array.from(byCategory.keys())])
@@ -239,9 +239,11 @@ export const FamilyBudgetView: React.FC = () => {
                     {formatRs(stats.limit)}
                   </p>
                 </div>
-                <span className="px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-md tabular-nums shrink-0">
-                  {stats.pctUsed}% spent
-                </span>
+                {stats.limit > 0 && (
+                  <span className="px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-md tabular-nums shrink-0">
+                    {stats.pctUsed}% spent
+                  </span>
+                )}
               </div>
 
               <div className="w-full h-2.5 rounded-full bg-light-primary-container overflow-hidden">
@@ -263,7 +265,7 @@ export const FamilyBudgetView: React.FC = () => {
                 <div>
                   <span className="font-label text-label-sm text-light-on-primary-container">Remaining</span>
                   <p className="font-title text-title-lg text-light-on-primary tabular-nums">
-                    {formatRs(stats.remaining)}
+                    {stats.limit > 0 ? formatRs(stats.remaining) : 'No budget set'}
                   </p>
                 </div>
               </div>

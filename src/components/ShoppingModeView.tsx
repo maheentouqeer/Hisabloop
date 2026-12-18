@@ -37,7 +37,7 @@ export const ShoppingModeView: React.FC = () => {
 
   const handleConfirmExpense = () => {
     if (inCartItems.length === 0) {
-      showToast('Pick at least one item into your cart first');
+      showToast('Pick at least one item into your cart first', 'error');
       return;
     }
     convertPurchasedGroceriesToExpense(inCartItems.map((i) => i.id));

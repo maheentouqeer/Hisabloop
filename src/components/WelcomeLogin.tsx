@@ -14,15 +14,15 @@ export const WelcomeLogin: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!/^\S+@\S+\.\S+$/.test(identifier.trim())) {
-      showToast('Enter a valid email address');
+      showToast('Enter a valid email address', 'error');
       return;
     }
     if (password.length < 6) {
-      showToast('Password must be at least 6 characters');
+      showToast('Password must be at least 6 characters', 'error');
       return;
     }
     if (mode === 'signup' && !fullName.trim()) {
-      showToast('Enter your full name to create an account');
+      showToast('Enter your full name to create an account', 'error');
       return;
     }
     setBusy(true);
@@ -30,7 +30,7 @@ export const WelcomeLogin: React.FC = () => {
       if (mode === 'signup') await signUp(identifier, password, fullName);
       else await signIn(identifier, password);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not sign in. Please try again.');
+      showToast(err instanceof Error ? err.message : 'Could not sign in. Please try again.', 'error');
     } finally {
       setBusy(false);
     }

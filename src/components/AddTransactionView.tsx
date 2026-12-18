@@ -145,7 +145,7 @@ export const AddTransactionView: React.FC = () => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (numericAmount <= 0) {
-      showToast('Enter an amount greater than Rs. 0');
+      showToast('Enter an amount greater than Rs. 0', 'error');
       return;
     }
 

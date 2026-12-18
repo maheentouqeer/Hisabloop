@@ -37,12 +37,12 @@ export const WorkspaceSwitcherView: React.FC = () => {
   const handleJoin = (e: React.FormEvent) => {
     e.preventDefault();
     if (!joinCode.trim()) {
-      showToast('Enter the 8-character join code');
+      showToast('Enter the 8-character join code', 'error');
       return;
     }
     const ok = joinWorkspaceByCode(joinCode);
     if (!ok) {
-      showToast('A join code has 8 letters and numbers, like K7P2QX9M');
+      showToast('A join code has 8 letters and numbers, like K7P2QX9M', 'error');
     }
   };
 
@@ -50,7 +50,7 @@ export const WorkspaceSwitcherView: React.FC = () => {
     e.preventDefault();
     if (!creatingMode) return;
     if (!newName.trim()) {
-      showToast('Enter a workspace name');
+      showToast('Enter a workspace name', 'error');
       return;
     }
     // Only a shop takes an amount (cash already in the drawer); empty means 0.
@@ -65,7 +65,8 @@ export const WorkspaceSwitcherView: React.FC = () => {
     const members = `${memberCount} member${memberCount === 1 ? '' : 's'}`;
     if (mode === 'home') {
       if (budgetLimit <= 0) return `${members} · No budget set`;
-      const remaining = Math.max(0, budgetLimit - (cardStats[wsId] ?? 0));
+      const remaining = budgetLimit - (cardStats[wsId] ?? 0);
+      if (remaining < 0) return `${members} · Over budget by ${formatRs(-remaining)}`;
       return `${members} · Budget ${formatRs(remaining)} left`;
     }
     return `${members} · Today's sales ${formatRs(cardStats[wsId] ?? 0)}`;
@@ -154,7 +155,18 @@ export const WorkspaceSwitcherView: React.FC = () => {
                           : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
                       }`}
                     >
-                      {getWorkspaceMeta(ws.id, ws.mode, ws.monthlyBudgetLimit, ws.members.length)}
+                      {(() => {
+                        const meta = getWorkspaceMeta(ws.id, ws.mode, ws.monthlyBudgetLimit, ws.members.length);
+                        const [count, rest] = meta.split(' · ');
+                        return rest?.startsWith('Over budget') ? (
+                          <>
+                            {count} ·{' '}
+                            <span className="text-light-error dark:text-dark-error font-semibold">{rest}</span>
+                          </>
+                        ) : (
+                          meta
+                        );
+                      })()}
                     </p>
                   </div>
                 </div>

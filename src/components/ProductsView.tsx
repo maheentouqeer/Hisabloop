@@ -58,7 +58,7 @@ export const ProductsView: React.FC = () => {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft.name.trim()) {
-      showToast('Enter the product name');
+      showToast('Enter the product name', 'error');
       return;
     }
     const input = {

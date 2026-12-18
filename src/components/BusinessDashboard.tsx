@@ -132,7 +132,7 @@ export const BusinessDashboard: React.FC = () => {
             </p>
           </div>
           <span className="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary-container shrink-0">
-            <span className="font-label text-label-md tabular-nums">{todayStats.salesCount} entries</span>
+            <span className="font-label text-label-md tabular-nums">{todayStats.salesCount} {todayStats.salesCount === 1 ? 'entry' : 'entries'}</span>
           </span>
         </header>
 
