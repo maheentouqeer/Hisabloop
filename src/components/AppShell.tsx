@@ -11,6 +11,7 @@ interface AppShellProps {
 const FOCUSED_MOBILE_VIEWS: AppView[] = [
   'add-transaction',
   'record-sale',
+  'record-purchase',
   'daily-closing',
   'shopping',
   'workspace-switcher',
@@ -70,6 +71,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const businessNavItems: { view: AppView; label: string; icon: string; dueBadge?: boolean }[] = [
     { view: 'dashboard', label: 'Dashboard', icon: 'storefront' },
     { view: 'record-sale', label: 'Record sale', icon: 'point_of_sale' },
+    { view: 'products', label: 'Products & stock', icon: 'inventory_2' },
     { view: 'transactions', label: 'Transactions', icon: 'receipt_long' },
     { view: 'daily-closing', label: 'Daily closing', icon: 'lock_clock', dueBadge: !isClosingDoneToday },
     { view: 'reports', label: 'Reports', icon: 'bar_chart' },
@@ -110,6 +112,16 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         return {
           title: 'Record sale',
           subtitle: `${activeWorkspace.name} · Counter & digital register`,
+        };
+      case 'record-purchase':
+        return {
+          title: 'Record stock purchase',
+          subtitle: `${activeWorkspace.name} · Goods bought to sell`,
+        };
+      case 'products':
+        return {
+          title: 'Products & stock',
+          subtitle: `${activeWorkspace.name} · Live stock from purchases and sales`,
         };
       case 'daily-closing':
         return {

@@ -13,6 +13,8 @@ import { ShoppingModeView } from './components/ShoppingModeView.tsx';
 import { AiAssistantView } from './components/AiAssistantView.tsx';
 import { AddTransactionView } from './components/AddTransactionView.tsx';
 import { RecordSaleView } from './components/RecordSaleView.tsx';
+import { RecordPurchaseView } from './components/RecordPurchaseView.tsx';
+import { ProductsView } from './components/ProductsView.tsx';
 import { DailyClosingView } from './components/DailyClosingView.tsx';
 import { TransactionsView } from './components/TransactionsView.tsx';
 import { WorkspaceSwitcherView } from './components/WorkspaceSwitcherView.tsx';
@@ -49,6 +51,10 @@ const AppRouter: React.FC = () => {
         return <AddTransactionView />;
       case 'record-sale':
         return <RecordSaleView />;
+      case 'record-purchase':
+        return <RecordPurchaseView />;
+      case 'products':
+        return <ProductsView />;
       case 'daily-closing':
         return <DailyClosingView />;
       case 'workspace-switcher':

@@ -153,7 +153,7 @@ export const DailyClosingView: React.FC = () => {
                 Opening cash
               </span>
               <span className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">
-                {formatRs(cashSummary.openingCash)}
+                {formatRs(cashSummary.openingCash, cashSummary.openingCash < 0)}
               </span>
             </div>
             <div className="flex items-center justify-between">
@@ -192,7 +192,7 @@ export const DailyClosingView: React.FC = () => {
               </p>
             </div>
             <span className="font-headline text-headline-md text-light-primary dark:text-dark-primary tabular-nums">
-              {formatRs(cashSummary.expectedClosingCash)}
+              {formatRs(cashSummary.expectedClosingCash, cashSummary.expectedClosingCash < 0)}
             </span>
           </div>
         </article>

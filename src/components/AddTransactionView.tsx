@@ -78,6 +78,10 @@ export const AddTransactionView: React.FC = () => {
   const selectedCategory = categories.includes(category) ? category : categories[0] ?? 'Other';
 
   useEffect(() => {
+    if (isBusiness && addTxInitialType === 'Purchase') {
+      setActiveView('record-purchase');
+      return;
+    }
     setTxType(addTxInitialType);
     if (addTxInitialType === 'Purchase') setCategory('Stock purchases');
     else if (addTxInitialType === 'Income') setCategory('Income');
@@ -300,10 +304,7 @@ export const AddTransactionView: React.FC = () => {
           {isBusiness && (
             <button
               type="button"
-              onClick={() => {
-                setTxType('Purchase');
-                setCategory('Stock purchases');
-              }}
+              onClick={() => setActiveView('record-purchase')}
               className={`min-h-[44px] rounded font-label text-label-lg flex items-center justify-center gap-1 transition-colors ${
                 txType === 'Purchase'
                   ? 'bg-warning text-on-warning'
@@ -318,6 +319,10 @@ export const AddTransactionView: React.FC = () => {
           <button
             type="button"
             onClick={() => {
+              if (isBusiness) {
+                setActiveView('record-sale');
+                return;
+              }
               setTxType('Income');
               setCategory('Income');
             }}

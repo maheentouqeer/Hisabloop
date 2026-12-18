@@ -17,6 +17,8 @@ export type AppView =
   | 'ai-assistant'
   | 'add-transaction'
   | 'record-sale'
+  | 'record-purchase'
+  | 'products'
   | 'daily-closing'
   | 'workspace-switcher';
 
@@ -131,4 +133,43 @@ export interface AppState {
   groceryItems: GroceryItem[];
   closingRecords: DailyClosingRecord[];
   notifications: AppNotification[];
+}
+
+/** A shop product with its live stock, as the backend tracks it. */
+export interface Product {
+  id: string;
+  workspaceId: string;
+  name: string;
+  unit: string;
+  /** Stock on hand. */
+  currentQty: number;
+  /** Weighted-average purchase cost per unit; 0 until first bought. */
+  avgUnitCost: number;
+  /** Usual selling price per unit; 0 if not set. */
+  sellingPrice: number;
+  /** Warn when stock falls to this level. */
+  reorderLevel: number;
+}
+
+/** One line of a sale or purchase: which product, how many, at what price each. */
+export interface StockLine {
+  productId: string;
+  quantity: number;
+  unitPrice: number;
+}
+
+/** Shop totals for a date range, calculated by the backend (get_business_summary). */
+export interface BusinessSummary {
+  revenue: number;
+  purchases: number;
+  operatingExpenses: number;
+  /** Cost of the goods sold; null when some sale has no known cost. */
+  cogs: number | null;
+  /** Revenue minus cost of goods sold; null when data is incomplete. */
+  grossProfit: number | null;
+  /** Gross profit minus shop expenses; null when data is incomplete. */
+  operatingProfit: number | null;
+  /** False when a sale in the range has no product cost (e.g. an older free-text sale). */
+  dataComplete: boolean;
+  lowStock: { productId: string; name: string; unit: string; currentQty: number; reorderLevel: number }[];
 }

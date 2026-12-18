@@ -4,10 +4,13 @@
 
 import type { Database } from '../../docs/database.types.ts';
 import type {
+  BusinessSummary,
   DailyClosingRecord,
   GroceryItem,
   HouseholdMember,
   PaymentMethod,
+  Product,
+  StockLine,
   Transaction,
   TransactionScope,
   TransactionType,
@@ -290,7 +293,7 @@ export async function loadTransactions(workspace: Workspace, meta: WorkspaceMeta
       workspaceId: workspace.id,
       type: toUiType(t.type),
       amount: Number(t.amount),
-      category: t.categories?.name ?? 'Other',
+      category: t.categories?.name ?? (t.type === 'purchase' ? 'Stock purchases' : t.type === 'sale' ? 'Sales' : 'Other'),
       description: t.description ?? '',
       dateISO: iso,
       dateLabel: relativeDayLabel(iso),
@@ -641,6 +644,128 @@ export async function loadWorkspaceCardStats(workspaces: Workspace[], monthKey: 
     totals[row.workspace_id] = (totals[row.workspace_id] ?? 0) + Number(row.amount);
   }
   return totals;
+}
+
+// ---------------------------------------------------------------------------
+// Shop products, stock sales and purchases
+// ---------------------------------------------------------------------------
+
+export async function loadProducts(workspaceId: string): Promise<Product[]> {
+  const { data, error } = await supabase
+    .from('products')
+    .select('id, name, unit, current_qty, avg_unit_cost, selling_price, reorder_level')
+    .eq('workspace_id', workspaceId)
+    .eq('is_active', true)
+    .order('name');
+  fail(error);
+  return (data ?? []).map((p) => ({
+    id: p.id,
+    workspaceId,
+    name: p.name,
+    unit: p.unit,
+    currentQty: Number(p.current_qty),
+    avgUnitCost: Number(p.avg_unit_cost),
+    sellingPrice: Number(p.selling_price),
+    reorderLevel: Number(p.reorder_level),
+  }));
+}
+
+export interface ProductInput {
+  name: string;
+  unit: string;
+  sellingPrice?: number;
+  reorderLevel?: number;
+}
+
+/** Add a product (stock starts at 0; only purchases add stock). Returns its id. */
+export async function createProduct(workspaceId: string, input: ProductInput): Promise<string> {
+  const { data, error } = await supabase
+    .from('products')
+    .insert({
+      workspace_id: workspaceId,
+      name: input.name.trim(),
+      unit: input.unit.trim() || 'pcs',
+      selling_price: Math.max(0, input.sellingPrice ?? 0),
+      reorder_level: Math.max(0, input.reorderLevel ?? 0),
+    })
+    .select('id')
+    .single();
+  fail(error);
+  return data!.id;
+}
+
+export async function updateProduct(productId: string, input: ProductInput): Promise<void> {
+  const { error } = await supabase
+    .from('products')
+    .update({
+      name: input.name.trim(),
+      unit: input.unit.trim() || 'pcs',
+      selling_price: Math.max(0, input.sellingPrice ?? 0),
+      reorder_level: Math.max(0, input.reorderLevel ?? 0),
+    })
+    .eq('id', productId);
+  fail(error);
+}
+
+export interface StockEntry {
+  workspaceId: string;
+  lines: StockLine[];
+  paymentMethod: PaymentMethod;
+  partyName?: string;
+  description?: string;
+  dateISO: string;
+}
+
+/**
+ * Record a sale or a stock purchase with product lines. The backend moves the
+ * stock, keeps the weighted-average cost, snapshots each sold item's cost (for
+ * profit) and refuses to sell more than is in stock.
+ */
+export async function recordStockEntry(kind: 'sale' | 'purchase', entry: StockEntry, meta: WorkspaceMeta): Promise<void> {
+  if (entry.lines.length === 0) throw new RpcError('VALIDATION_ERROR', 'Add at least one product.');
+  const total = Math.round(entry.lines.reduce((s, l) => s + l.quantity * l.unitPrice, 0) * 100) / 100;
+  if (total <= 0) throw new RpcError('VALIDATION_ERROR', 'The total must be greater than Rs. 0.');
+  await rpc(kind === 'sale' ? 'create_sale' : 'create_purchase', {
+    p_workspace_id: entry.workspaceId,
+    p_items: entry.lines.map((l) => ({ product_id: l.productId, quantity: l.quantity, unit_price: l.unitPrice })),
+    p_amount: total,
+    p_payments: [businessPayment(meta, entry.paymentMethod, total)],
+    p_party_name: entry.partyName?.trim() || null,
+    p_occurred_at: occurredAtFor(entry.dateISO),
+    p_description: entry.description?.trim() || null,
+    p_client_request_id: newRequestId(),
+  } as never);
+}
+
+/** Shop totals for a date range, including real profit, from the backend. */
+export async function loadBusinessSummary(workspaceId: string, from: string, to: string): Promise<BusinessSummary> {
+  const d = (await rpc('get_business_summary', { p_workspace_id: workspaceId, p_from: from, p_to: to } as never)) as {
+    revenue: number;
+    purchases: number;
+    operating_expenses: { total: number };
+    cogs: number | null;
+    gross_profit: number | null;
+    operating_profit: number | null;
+    data_complete: boolean;
+    low_stock: { product_id: string; name: string; unit: string; current_qty: number; reorder_level: number }[];
+  };
+  const num = (v: number | null) => (v === null || v === undefined ? null : Number(v));
+  return {
+    revenue: Number(d.revenue ?? 0),
+    purchases: Number(d.purchases ?? 0),
+    operatingExpenses: Number(d.operating_expenses?.total ?? 0),
+    cogs: num(d.cogs),
+    grossProfit: num(d.gross_profit),
+    operatingProfit: num(d.operating_profit),
+    dataComplete: Boolean(d.data_complete),
+    lowStock: (d.low_stock ?? []).map((p) => ({
+      productId: p.product_id,
+      name: p.name,
+      unit: p.unit,
+      currentQty: Number(p.current_qty),
+      reorderLevel: Number(p.reorder_level),
+    })),
+  };
 }
 
 // ---------------------------------------------------------------------------

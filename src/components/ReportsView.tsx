@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { MONTH_OPTIONS, addDaysISO, shortDayLabel, todayISO } from '../lib/dates.ts';
+import { MONTH_OPTIONS, addDaysISO, monthRange, shortDayLabel, todayISO } from '../lib/dates.ts';
+import { profitText, useBusinessSummary } from '../lib/useBusinessSummary.ts';
 import { useApp } from '../context/AppContext.tsx';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
@@ -100,22 +101,25 @@ export const ReportsView: React.FC = () => {
     };
   }, [periodTx, activeWorkspace.members]);
 
+  // Real profit for the selected shop period, calculated by the backend.
+  const bizRange =
+    bizPeriod === 'Daily'
+      ? { from: todayISO(), to: todayISO() }
+      : bizPeriod === 'Weekly'
+      ? { from: addDaysISO(todayISO(), -6), to: todayISO() }
+      : monthRange(state.selectedMonth);
+  const bizSummary = useBusinessSummary(bizRange.from, bizRange.to);
+
   // Business metrics
   const bizMetrics = useMemo(() => {
     let sales = 0;
     let purchases = 0;
     let expenses = 0;
-    let estProfit = 0;
-    let hasCostTracked = false;
     const expenseByCat = new Map<string, number>();
 
     for (const tx of periodTx) {
       if (tx.type === 'Sale') {
         sales += tx.amount;
-        if (typeof tx.costAmount === 'number') {
-          hasCostTracked = true;
-          estProfit += Math.max(0, tx.amount - tx.costAmount);
-        }
       } else if (tx.type === 'Purchase') {
         purchases += tx.amount;
       } else if (tx.type === 'Expense') {
@@ -136,8 +140,6 @@ export const ReportsView: React.FC = () => {
       sales,
       purchases,
       expenses,
-      estProfit,
-      hasCostTracked,
       expenseCategories,
     };
   }, [periodTx]);
@@ -461,15 +463,22 @@ export const ReportsView: React.FC = () => {
       <article className="bg-success-container/40 border border-success/30 rounded-md p-gutter-lg flex flex-col gap-gutter-xs">
         <div className="flex items-center justify-between gap-gutter-md">
           <span className="font-title text-title-md text-on-success-container">
-            Gross profit estimate
+            Gross profit
           </span>
           <span className="font-headline text-headline-md text-success tabular-nums">
-            {bizMetrics.hasCostTracked ? formatRs(bizMetrics.estProfit) : 'Rs. 0'}
+            {profitText(bizSummary, formatRs)}
           </span>
         </div>
         <p className="font-label text-label-sm text-on-success-container">
-          Estimated only from items with recorded purchase cost data.
+          {bizSummary && bizSummary.grossProfit === null
+            ? 'Incomplete: a sale in this period has no product cost.'
+            : 'Sales minus the stock cost of the goods sold.'}
         </p>
+        {bizSummary && bizSummary.operatingProfit !== null && (
+          <p className="font-label text-label-md text-on-success-container">
+            After shop expenses (net profit): {formatRs(bizSummary.operatingProfit, bizSummary.operatingProfit < 0)}
+          </p>
+        )}
       </article>
 
       {/* Shop Expense Breakdown */}

@@ -3,8 +3,10 @@ import type { Session } from '@supabase/supabase-js';
 import type {
   AppState,
   AppView,
+  BusinessSummary,
   DailyClosingRecord,
   GroceryItem,
+  Product,
   Transaction,
   TransactionType,
   Workspace,
@@ -60,6 +62,16 @@ interface AppContextValue {
   refreshData: () => void;
   /** Backend category names for an entry type in the active workspace. */
   categoryOptions: (type: TransactionType) => string[];
+  /** Active shop's products with live stock (empty for a Home). */
+  products: Product[];
+  /** Increases after every reload of the active workspace's records. */
+  dataVersion: number;
+  addProduct: (input: backend.ProductInput) => Promise<string | null>;
+  updateProduct: (productId: string, input: backend.ProductInput) => Promise<boolean>;
+  /** Record a product sale or stock purchase; resolves true when saved. */
+  recordStockEntry: (kind: 'sale' | 'purchase', entry: Omit<backend.StockEntry, 'workspaceId'>) => Promise<boolean>;
+  /** Backend-calculated shop totals (incl. real profit) for the active shop. */
+  getBusinessSummary: (from: string, to: string) => Promise<BusinessSummary | null>;
   /** Map free text (e.g. an AI suggestion) to the closest backend category name. */
   matchCategory: (type: TransactionType, name: string) => string;
   aiDraftSentence: string;
@@ -121,6 +133,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [loading, setLoading] = useState(false);
   const [meta, setMeta] = useState<Map<string, backend.WorkspaceMeta>>(new Map());
   const [categories, setCategories] = useState<CategoryRow[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [dataVersion, setDataVersion] = useState(0);
   const [toast, setToast] = useState<ToastState>({ message: '', visible: false });
   const [aiDraftSentence, setAiDraftSentence] = useState('Aaj 1200 ki bijli ka bill pay kiya.');
   const [addTxInitialType, setAddTxInitialType] = useState<'Expense' | 'Income' | 'Purchase'>('Expense');
@@ -214,13 +228,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const seq = ++loadSeq.current;
     setLoading(true);
     try {
-      const [transactions, groceryItems, closingRecords, openingCash] = await Promise.all([
+      const [transactions, groceryItems, closingRecords, openingCash, shopProducts] = await Promise.all([
         backend.loadTransactions(ws, wsMeta),
         ws.mode === 'home' ? backend.loadGroceryItems(ws.id, wsMeta) : Promise.resolve([]),
         ws.mode === 'business' ? backend.loadClosings(ws.id) : Promise.resolve([]),
         ws.mode === 'business' ? backend.loadCashOpening(wsMeta) : Promise.resolve(ws.openingCash),
+        ws.mode === 'business' ? backend.loadProducts(ws.id) : Promise.resolve([]),
       ]);
       if (seq !== loadSeq.current) return;
+      setProducts(shopProducts);
+      setDataVersion((v) => v + 1);
       setState((prev) => ({
         ...prev,
         transactions,
@@ -514,6 +531,67 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // ---- Shop and budgets --------------------------------------------------
 
+  /** Run a write that a form waits on; reload on success, toast on failure. */
+  const submit = useCallback(
+    async (work: () => Promise<unknown>, successMessage: string): Promise<boolean> => {
+      try {
+        await work();
+        showToast(successMessage);
+        await loadActiveData();
+        return true;
+      } catch (err) {
+        showToast(errorMessage(err));
+        return false;
+      }
+    },
+    [loadActiveData, showToast]
+  );
+
+  const addProduct = useCallback(
+    async (input: backend.ProductInput) => {
+      try {
+        const id = await backend.createProduct(activeWorkspace.id, input);
+        setProducts(await backend.loadProducts(activeWorkspace.id));
+        showToast(`Added product ${input.name.trim()}`);
+        return id;
+      } catch (err) {
+        showToast(errorMessage(err));
+        return null;
+      }
+    },
+    [activeWorkspace.id, showToast]
+  );
+
+  const updateProduct = useCallback(
+    (productId: string, input: backend.ProductInput) =>
+      submit(() => backend.updateProduct(productId, input), 'Product updated'),
+    [submit]
+  );
+
+  const recordStockEntry = useCallback(
+    (kind: 'sale' | 'purchase', entry: Omit<backend.StockEntry, 'workspaceId'>) => {
+      if (!activeMeta) return Promise.resolve(false);
+      const total = entry.lines.reduce((s, l) => s + l.quantity * l.unitPrice, 0);
+      return submit(
+        () => backend.recordStockEntry(kind, { ...entry, workspaceId: activeWorkspace.id }, activeMeta),
+        `Saved ${kind} · Rs. ${total.toLocaleString('en-US')}`
+      );
+    },
+    [activeMeta, activeWorkspace.id, submit]
+  );
+
+  const getBusinessSummary = useCallback(
+    async (from: string, to: string) => {
+      if (activeWorkspace.mode !== 'business' || !activeWorkspace.id) return null;
+      try {
+        return await backend.loadBusinessSummary(activeWorkspace.id, from, to);
+      } catch {
+        return null;
+      }
+    },
+    [activeWorkspace.id, activeWorkspace.mode]
+  );
+
   const completeDailyClosing = useCallback(
     (record: Omit<DailyClosingRecord, 'id'>) => {
       if (!activeMeta) return;
@@ -563,6 +641,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     markNotificationsRead,
     refreshData,
     categoryOptions,
+    products,
+    dataVersion,
+    addProduct,
+    updateProduct,
+    recordStockEntry,
+    getBusinessSummary,
     matchCategory,
     aiDraftSentence,
     setAiDraftSentence,

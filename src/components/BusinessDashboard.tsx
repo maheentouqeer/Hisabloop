@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext.tsx';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
 import { addDaysISO, shortDayLabel, todayISO, weekdayLabel } from '../lib/dates.ts';
+import { profitText, useBusinessSummary } from '../lib/useBusinessSummary.ts';
 
 export const BusinessDashboard: React.FC = () => {
   const TODAY_ISO = todayISO();
@@ -12,6 +13,15 @@ export const BusinessDashboard: React.FC = () => {
     setActiveView,
     setAddTxInitialType,
   } = useApp();
+
+  // Today's real profit and low-stock list, calculated by the backend.
+  const todaySummary = useBusinessSummary(TODAY_ISO, TODAY_ISO);
+  const todayProfit = profitText(todaySummary, formatRs);
+  const profitNote =
+    todaySummary && todaySummary.grossProfit === null
+      ? 'A sale today has no product cost'
+      : 'Sales minus cost of goods sold';
+  const lowStock = todaySummary?.lowStock ?? [];
 
   const businessTransactions = useMemo(
     () => state.transactions.filter((t) => t.workspaceId === activeWorkspace.id),
@@ -28,7 +38,6 @@ export const BusinessDashboard: React.FC = () => {
     let cashExpenses = 0;
     let totalPurchases = 0;
     let cashPurchases = 0;
-    let estGrossProfit = 0;
 
     for (const tx of todayTx) {
       if (tx.type === 'Sale') {
@@ -36,10 +45,6 @@ export const BusinessDashboard: React.FC = () => {
         salesCount += 1;
         if (tx.paymentMethod === 'Cash') cashSales += tx.amount;
         else nonCashSales += tx.amount;
-
-        if (typeof tx.costAmount === 'number') {
-          estGrossProfit += Math.max(0, tx.amount - tx.costAmount);
-        }
       } else if (tx.type === 'Expense') {
         totalExpenses += tx.amount;
         if (tx.paymentMethod === 'Cash') cashExpenses += tx.amount;
@@ -59,7 +64,6 @@ export const BusinessDashboard: React.FC = () => {
       salesCount,
       totalExpenses,
       totalPurchases,
-      estGrossProfit,
       expectedClosingCash,
     };
   }, [businessTransactions, activeWorkspace.openingCash]);
@@ -136,7 +140,7 @@ export const BusinessDashboard: React.FC = () => {
           <div className="flex flex-col">
             <span className="font-label text-label-sm text-light-on-primary-container">Cash drawer</span>
             <span className="font-title text-title-md text-light-on-primary tabular-nums">
-              {formatRs(todayStats.expectedClosingCash)}
+              {formatRs(todayStats.expectedClosingCash, todayStats.expectedClosingCash < 0)}
             </span>
           </div>
           <div className="flex flex-col">
@@ -160,15 +164,15 @@ export const BusinessDashboard: React.FC = () => {
           <Icon name="insights" className="text-[22px] text-success shrink-0" />
           <div className="min-w-0">
             <p className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">
-              Est. gross profit today
+              Gross profit today
             </p>
             <p className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Calculated on cost-tracked items only
+              {profitNote}
             </p>
           </div>
         </div>
         <span className="font-title text-title-lg text-success tabular-nums shrink-0">
-          {formatRs(todayStats.estGrossProfit)}
+          {todayProfit}
         </span>
       </article>
 
@@ -198,7 +202,7 @@ export const BusinessDashboard: React.FC = () => {
           </div>
           <div>
             <p className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
-              {formatRs(todayStats.expectedClosingCash)}
+              {formatRs(todayStats.expectedClosingCash, todayStats.expectedClosingCash < 0)}
             </p>
             <p className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-gutter-xs">
               Expected drawer cash
@@ -243,16 +247,16 @@ export const BusinessDashboard: React.FC = () => {
         <article className="h-full bg-success-container/35 dark:bg-success-container/15 border border-success/30 rounded-md p-gutter-lg shadow-sm flex flex-col justify-between gap-gutter-sm">
           <div className="flex items-center justify-between">
             <span className="font-label text-label-md text-on-success-container dark:text-success">
-              Est. gross profit
+              Gross profit today
             </span>
             <Icon name="insights" className="text-[20px] text-success" />
           </div>
           <div>
             <p className="font-headline text-headline-md text-success tabular-nums">
-              {formatRs(todayStats.estGrossProfit)}
+              {todayProfit}
             </p>
             <p className="font-label text-label-sm text-on-success-container dark:text-dark-on-surface-variant mt-gutter-xs">
-              From cost-tracked items
+              {profitNote}
             </p>
           </div>
         </article>
@@ -286,10 +290,7 @@ export const BusinessDashboard: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => {
-              setAddTxInitialType('Purchase');
-              setActiveView('add-transaction');
-            }}
+            onClick={() => setActiveView('record-purchase')}
             className="flex flex-col lg:flex-row items-center justify-center gap-gutter-xs min-h-[72px] lg:min-h-[56px] px-gutter-xs lg:px-gutter-sm py-gutter-sm rounded-md bg-light-surface-container-lowest/75 dark:bg-dark-surface-container/80 backdrop-blur-md border border-light-outline-variant/60 dark:border-dark-outline-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high transition-colors"
           >
             <Icon name="inventory_2" className="text-[22px] lg:text-[18px] text-warning shrink-0" />
@@ -331,6 +332,31 @@ export const BusinessDashboard: React.FC = () => {
           </span>
         </button>
       </section>
+
+      {/* Low stock warning (from the backend's reorder levels) */}
+      {lowStock.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setActiveView('products')}
+          className="w-full text-left bg-warning-container/40 border border-warning/40 rounded-md p-gutter-md flex items-center justify-between gap-gutter-md hover:bg-warning-container/60"
+        >
+          <div className="flex items-center gap-gutter-sm min-w-0">
+            <Icon name="inventory_2" className="text-[22px] text-warning shrink-0" />
+            <div className="min-w-0">
+              <p className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">
+                {lowStock.length} {lowStock.length === 1 ? 'product is' : 'products are'} low or out of stock
+              </p>
+              <p className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                {lowStock
+                  .slice(0, 4)
+                  .map((p) => `${p.name} (${Number(p.currentQty.toFixed(2))} ${p.unit})`)
+                  .join(' · ')}
+              </p>
+            </div>
+          </div>
+          <Icon name="arrow_forward" className="text-[20px] text-light-on-surface-variant shrink-0" />
+        </button>
+      )}
 
       {/* Two-Column Workspace: Trend + Closing on Left, Recent Records on Right */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
