@@ -85,7 +85,7 @@ export const HouseholdView: React.FC = () => {
             {activeWorkspace.name}
           </h1>
           <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            {activeWorkspace.members.length} {activeWorkspace.members.length === 1 ? 'member' : 'members'} · Shared household · {activeMonthObj.shortLabel} 2026
+            {activeWorkspace.members.length} {activeWorkspace.members.length === 1 ? 'member' : 'members'} · Shared household · {activeMonthObj.shortLabel} {activeMonthObj.key.slice(0, 4)}
           </p>
         </div>
         <button

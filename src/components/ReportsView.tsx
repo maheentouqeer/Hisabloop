@@ -145,14 +145,15 @@ export const ReportsView: React.FC = () => {
   }, [periodTx]);
 
   const handleExportCsv = () => {
-    const header = ['Date', 'Type', 'Category', 'Description', 'Member', 'Payment Method', 'Amount (PKR)'];
+    const isShop = activeWorkspace.mode === 'business';
+    const header = ['Date', 'Type', 'Category', 'Description', 'Member', isShop ? 'Payment Method' : 'Visibility', 'Amount (PKR)'];
     const rows = periodTx.map((tx) => [
       tx.dateISO,
       tx.type,
       `"${tx.category.replace(/"/g, '""')}"`,
       `"${tx.description.replace(/"/g, '""')}"`,
       `"${tx.memberName.replace(/"/g, '""')}"`,
-      `"${tx.paymentMethod}"`,
+      `"${isShop ? tx.paymentMethod : tx.scope}"`,
       String(tx.amount),
     ]);
     const csv = [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
@@ -202,7 +203,7 @@ export const ReportsView: React.FC = () => {
             >
               {MONTH_OPTIONS.map((m) => (
                 <option key={m.key} value={m.key}>
-                  {m.shortLabel} 2026
+                  {m.shortLabel} {m.key.slice(0, 4)}
                 </option>
               ))}
             </select>

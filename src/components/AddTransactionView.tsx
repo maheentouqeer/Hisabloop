@@ -52,7 +52,7 @@ export const AddTransactionView: React.FC = () => {
   const [isExtracting, setIsExtracting] = useState(false);
   const [isListening, setIsListening] = useState(false);
 
-  const [amount, setAmount] = useState(isBusiness ? '3500' : '2500');
+  const [amount, setAmount] = useState('');
   const [category, setCategory] = useState(
     addTxInitialType === 'Purchase'
       ? 'Stock purchases'
@@ -63,9 +63,7 @@ export const AddTransactionView: React.FC = () => {
       : 'Groceries'
   );
   const [dateLabel, setDateLabel] = useState(longDayLabel(todayISO()));
-  const [description, setDescription] = useState(
-    addTxInitialType === 'Purchase' ? 'Wholesale stock restock' : 'Grocery shopping'
-  );
+  const [description, setDescription] = useState('');
   const [memberName, setMemberName] = useState(activeWorkspace.members[0]?.name || state.user.name);
   const [scope, setScope] = useState<TransactionScope>(
     isBusiness ? 'Shop register' : 'Shared household'
@@ -178,7 +176,7 @@ export const AddTransactionView: React.FC = () => {
       type: finalType,
       amount: numericAmount,
       category: selectedCategory,
-      description: description.trim() || `${finalType} entry`,
+      description: description.trim() || selectedCategory,
       dateISO,
       dateLabel: dateLabel.trim() || 'Today',
       memberName,
@@ -442,7 +440,8 @@ export const AddTransactionView: React.FC = () => {
           </label>
         </div>
 
-        {/* Payment Method */}
+        {/* Payment Method (shop only: Home records are kept per household/personal pot) */}
+        {isBusiness && (
         <fieldset className="flex flex-col gap-gutter-xs">
           <legend className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface mb-gutter-xs">
             Payment method
@@ -464,6 +463,7 @@ export const AddTransactionView: React.FC = () => {
             ))}
           </div>
         </fieldset>
+        )}
 
         {/* Primary Save CTA */}
         <button

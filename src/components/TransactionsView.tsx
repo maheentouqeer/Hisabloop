@@ -40,6 +40,8 @@ export const TransactionsView: React.FC = () => {
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
   const [memberFilter, setMemberFilter] = useState<string>('All');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Id of the record whose Delete was pressed and now awaits "Yes, delete".
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
 
   const isBusiness = activeWorkspace.mode === 'business';
@@ -174,7 +176,7 @@ export const TransactionsView: React.FC = () => {
               >
                 {MONTH_OPTIONS.map((m) => (
                   <option key={m.key} value={m.key} className="bg-light-surface text-light-on-surface">
-                    {m.shortLabel} 2026
+                    {m.shortLabel} {m.key.slice(0, 4)}
                   </option>
                 ))}
               </select>
@@ -281,6 +283,8 @@ export const TransactionsView: React.FC = () => {
                   </label>
                 </div>
 
+                {/* Home records are kept per household/personal pot, not per payment method. */}
+                {isBusiness && (
                 <label className="flex flex-col gap-gutter-xs">
                   <span className="font-label text-label-sm text-light-on-surface-variant">Payment method</span>
                   <select
@@ -295,6 +299,7 @@ export const TransactionsView: React.FC = () => {
                     <option value="JazzCash">JazzCash</option>
                   </select>
                 </label>
+                )}
 
                 <button
                   type="submit"
@@ -337,8 +342,36 @@ export const TransactionsView: React.FC = () => {
 
                 <div className="flex items-center justify-between text-light-on-surface-variant dark:text-dark-on-surface-variant pt-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">
                   <span className="font-label text-label-md">
-                    {isBusiness ? selectedTx.category : `${selectedTx.dateLabel} · ${selectedTx.paymentMethod}`}
+                    {isBusiness ? selectedTx.category : `${selectedTx.dateLabel} · ${selectedTx.scope}`}
                   </span>
+                  {confirmDeleteId === selectedTx.id ? (
+                  <div className="flex flex-wrap items-center justify-end gap-gutter-xs">
+                    <span className="font-label text-label-md text-light-error dark:text-dark-error">
+                      {isBusiness && (selectedTx.type === 'Sale' || selectedTx.type === 'Purchase')
+                        ? 'Delete this record? Its stock change will be undone.'
+                        : 'Delete this record?'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(null)}
+                      className="inline-flex items-center min-h-[40px] px-gutter-md rounded border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        deleteTransaction(selectedTx.id);
+                        setConfirmDeleteId(null);
+                        setSelectedId(null);
+                      }}
+                      className="inline-flex items-center gap-1 min-h-[40px] px-gutter-md rounded bg-light-error text-light-on-error font-label text-label-md hover:opacity-90"
+                    >
+                      <Icon name="delete" className="text-[16px]" />
+                      <span>Yes, delete</span>
+                    </button>
+                  </div>
+                  ) : (
                   <div className="flex items-center gap-gutter-xs">
                     <button
                       type="button"
@@ -350,16 +383,14 @@ export const TransactionsView: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        deleteTransaction(selectedTx.id);
-                        setSelectedId(null);
-                      }}
+                      onClick={() => setConfirmDeleteId(selectedTx.id)}
                       className="inline-flex items-center gap-1 min-h-[40px] px-gutter-md rounded bg-light-error-container text-light-on-error-container font-label text-label-md hover:opacity-90"
                     >
                       <Icon name="delete" className="text-[16px]" />
                       <span>Delete</span>
                     </button>
                   </div>
+                  )}
                 </div>
               </article>
             )}

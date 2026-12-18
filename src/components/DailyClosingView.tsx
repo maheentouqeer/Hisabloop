@@ -5,7 +5,7 @@ import { Icon } from './Icon.tsx';
 import { shortDayLabel, todayISO } from '../lib/dates.ts';
 
 export const DailyClosingView: React.FC = () => {
-  const { state, activeWorkspace, setActiveView, completeDailyClosing } = useApp();
+  const { state, activeWorkspace, setActiveView, completeDailyClosing, showToast } = useApp();
   const TODAY_ISO = todayISO();
 
   const cashSummary = useMemo(() => {
@@ -57,11 +57,11 @@ export const DailyClosingView: React.FC = () => {
     [state.closingRecords, activeWorkspace.id]
   );
 
+  // Empty until the shopkeeper counts the drawer (or today's saved count).
   const [actualCashInput, setActualCashInput] = useState(
-    existingTodayClosing
-      ? String(existingTodayClosing.actualClosingCash)
-      : String(Math.max(0, cashSummary.expectedClosingCash - 50))
+    existingTodayClosing ? String(existingTodayClosing.actualClosingCash) : ''
   );
+  const hasCount = actualCashInput.trim() !== '';
 
   const actualCash = Math.max(0, Number(actualCashInput) || 0);
   const difference = actualCash - cashSummary.expectedClosingCash;
@@ -74,6 +74,10 @@ export const DailyClosingView: React.FC = () => {
       : `+Rs. ${difference.toLocaleString('en-US')} over`;
 
   const handleCompleteClosing = () => {
+    if (!hasCount) {
+      showToast('Count the cash in the drawer and enter the amount first');
+      return;
+    }
     const nowTime = new Date().toLocaleTimeString('en-US', {
       hour: 'numeric',
       minute: '2-digit',
@@ -209,11 +213,13 @@ export const DailyClosingView: React.FC = () => {
               min={0}
               value={actualCashInput}
               onChange={(e) => setActualCashInput(e.target.value)}
+              placeholder="Count the drawer and enter the total"
               className="min-h-[52px] w-full rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
             />
           </label>
 
           {/* Difference / Discrepancy Row */}
+          {hasCount && (
           <div
             className={`p-gutter-md rounded border flex items-center justify-between ${
               difference === 0
@@ -227,6 +233,7 @@ export const DailyClosingView: React.FC = () => {
             </div>
             <span className="font-title text-title-md tabular-nums">{diffLabel}</span>
           </div>
+          )}
         </article>
 
         {/* Confirm Closing CTA */}

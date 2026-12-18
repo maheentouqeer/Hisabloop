@@ -304,7 +304,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       {/* Main Content Column */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Desktop Top Header */}
-        <header className="hidden lg:flex bg-light-surface-container-lowest/80 dark:bg-dark-surface-container-low/85 backdrop-blur-md border-b border-light-outline-variant/60 dark:border-dark-outline-variant px-page-margin-desktop py-gutter-md items-center justify-between gap-gutter-lg sticky top-0 z-30">
+        <header className="hidden lg:flex bg-light-surface-container-lowest/80 dark:bg-dark-surface-container-low/85 backdrop-blur-md border-b border-light-outline-variant/60 dark:border-dark-outline-variant px-page-margin-desktop py-gutter-md items-center justify-between gap-gutter-lg sticky top-0 z-40">
           <div className="min-w-0">
             <h1 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface truncate">
               {headerInfo.title}
@@ -408,6 +408,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                       Close
                     </button>
                   </div>
+                  {state.notifications.length === 0 && (
+                    <p className="py-gutter-sm font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      No notifications yet.
+                    </p>
+                  )}
                   {state.notifications.map((n) => (
                     <button
                       key={n.id}
@@ -498,7 +503,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
         {/* Mobile Top App Bar (only on main tab views) */}
         {!hideMobileChrome && (
-          <header className="lg:hidden sticky top-0 z-30 bg-light-surface/85 dark:bg-dark-surface/85 backdrop-blur-md border-b border-light-outline-variant/60 dark:border-dark-outline-variant px-page-margin-mobile py-gutter-sm flex items-center justify-between gap-gutter-sm">
+          <header className="lg:hidden sticky top-0 z-40 bg-light-surface/85 dark:bg-dark-surface/85 backdrop-blur-md border-b border-light-outline-variant/60 dark:border-dark-outline-variant px-page-margin-mobile py-gutter-sm flex items-center justify-between gap-gutter-sm">
             <div className="flex items-center gap-gutter-sm min-w-0">
               <div className="w-9 h-9 rounded bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
                 <Icon name={isBusiness ? 'storefront' : 'account_balance_wallet'} className="text-[20px]" />
@@ -556,6 +561,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                       Close
                     </button>
                   </div>
+                  {state.notifications.length === 0 && (
+                    <p className="py-gutter-sm font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      No notifications yet.
+                    </p>
+                  )}
                   {state.notifications.map((n) => (
                     <button
                       key={n.id}
