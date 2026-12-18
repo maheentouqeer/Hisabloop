@@ -539,8 +539,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [loadActiveData, showToast]
   );
 
+  // Products cannot be deleted, so two with the same name would stay forever.
+  const sameNameProduct = useCallback(
+    (name: string, exceptId?: string) => {
+      const key = name.trim().toLowerCase();
+      return products.find((p) => p.id !== exceptId && p.name.trim().toLowerCase() === key);
+    },
+    [products]
+  );
+
   const addProduct = useCallback(
     async (input: backend.ProductInput) => {
+      if (sameNameProduct(input.name)) {
+        showToast(`You already have a product called ${input.name.trim()}`);
+        return null;
+      }
       try {
         const id = await backend.createProduct(activeWorkspace.id, input);
         setProducts(await backend.loadProducts(activeWorkspace.id));
@@ -551,13 +564,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return null;
       }
     },
-    [activeWorkspace.id, showToast]
+    [activeWorkspace.id, showToast, sameNameProduct]
   );
 
   const updateProduct = useCallback(
-    (productId: string, input: backend.ProductInput) =>
-      submit(() => backend.updateProduct(productId, input), 'Product updated'),
-    [submit]
+    async (productId: string, input: backend.ProductInput) => {
+      if (sameNameProduct(input.name, productId)) {
+        showToast(`You already have a product called ${input.name.trim()}`);
+        return false;
+      }
+      return submit(() => backend.updateProduct(productId, input), 'Product updated');
+    },
+    [submit, sameNameProduct, showToast]
   );
 
   const recordStockEntry = useCallback(
@@ -592,6 +610,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               const key = entry.newProduct.name.trim().toLowerCase();
               productId =
                 createdProducts.get(key) ??
+                sameNameProduct(entry.newProduct.name)?.id ??
                 (await backend.createProduct(activeWorkspace.id, { name: entry.newProduct.name, unit: entry.newProduct.unit }));
               createdProducts.set(key, productId);
             }
@@ -618,7 +637,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       await loadActiveData();
       return { saved, errors, failed };
     },
-    [activeMeta, activeWorkspace.id, activeWorkspace.mode, categories, userId, loadActiveData]
+    [activeMeta, activeWorkspace.id, activeWorkspace.mode, categories, userId, loadActiveData, sameNameProduct]
   );
 
   const getBusinessSummary = useCallback(

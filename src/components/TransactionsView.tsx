@@ -4,6 +4,7 @@ import { useApp } from '../context/AppContext.tsx';
 import type { PaymentMethod, Transaction, TransactionType } from '../types.ts';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
+import { selectOnFocus } from '../lib/selectOnFocus.ts';
 
 function getCategoryIcon(category: string, type: TransactionType): { icon: string; badgeClass: string } {
   if (type === 'Income' || type === 'Sale') {
@@ -75,7 +76,8 @@ export const TransactionsView: React.FC = () => {
         tx.category.toLowerCase().includes(q) ||
         tx.memberName.toLowerCase().includes(q) ||
         tx.paymentMethod.toLowerCase().includes(q) ||
-        (tx.quantity && tx.quantity.toLowerCase().includes(q))
+        (tx.quantity && tx.quantity.toLowerCase().includes(q)) ||
+        (tx.partyName && tx.partyName.toLowerCase().includes(q))
       );
     });
   }, [workspaceTx, typeFilter, categoryFilter, memberFilter, search]);
@@ -265,6 +267,7 @@ export const TransactionsView: React.FC = () => {
                     <span className="font-label text-label-sm text-light-on-surface-variant">Amount (Rs.)</span>
                     <input
                       type="number"
+                      onFocus={selectOnFocus}
                       min={1}
                       value={editingTx.amount}
                       onChange={(e) =>
@@ -330,7 +333,7 @@ export const TransactionsView: React.FC = () => {
                     </h2>
                     <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
                       {isBusiness
-                        ? `${selectedTx.paymentMethod} · ${selectedTx.dateLabel}`
+                        ? [selectedTx.partyName, selectedTx.paymentMethod, selectedTx.dateLabel].filter(Boolean).join(' · ')
                         : `${selectedTx.category} · ${selectedTx.scope} · ${selectedTx.memberName.split(' ')[0]}`}
                     </p>
                   </div>
@@ -437,6 +440,7 @@ export const TransactionsView: React.FC = () => {
                       ? 'Cash'
                       : 'Digital'
                     : tx.category;
+                const subLine = tx.partyName ? `${tx.partyName} · ${subDetail}` : subDetail;
 
                 return (
                   <li key={tx.id}>
@@ -466,7 +470,7 @@ export const TransactionsView: React.FC = () => {
                           </span>
                         </div>
                         <p className="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                          {subDetail} · {tx.dateLabel}
+                          {subLine} · {tx.dateLabel}
                         </p>
                       </div>
                       <span

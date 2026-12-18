@@ -9,6 +9,7 @@ import type {
 } from '../types.ts';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
+import { selectOnFocus } from '../lib/selectOnFocus.ts';
 import { useVoiceInput } from '../lib/useVoiceInput.ts';
 import { VoiceLangButton } from './VoiceLangButton.tsx';
 
@@ -225,7 +226,7 @@ export const AddTransactionView: React.FC = () => {
               }}
               placeholder={isBusiness ? 'e.g. Aaj 2000 dukaan ka kiraya diya' : 'e.g. Kal 2500 ki grocery li'}
               aria-label="Describe transaction in everyday language" dir="auto"
-              className="min-h-[44px] flex-1 rounded bg-light-surface-container-lowest/75 dark:bg-dark-surface border border-light-outline-variant/60 dark:border-dark-outline-variant px-gutter-md py-gutter-xs font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
+              className="min-h-[44px] flex-1 min-w-0 rounded bg-light-surface-container-lowest/75 dark:bg-dark-surface border border-light-outline-variant/60 dark:border-dark-outline-variant px-gutter-md py-gutter-xs font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
             />
             <VoiceLangButton lang={voice.lang} onChange={voice.setLang} disabled={isListening} className="shrink-0" />
             <button
@@ -332,6 +333,7 @@ export const AddTransactionView: React.FC = () => {
             <span className="font-headline text-headline-md text-light-primary dark:text-dark-primary">Rs.</span>
             <input
               type="number"
+              onFocus={selectOnFocus}
               inputMode="numeric"
               min={0}
               value={amount}

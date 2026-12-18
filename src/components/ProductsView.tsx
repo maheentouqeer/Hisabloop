@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext.tsx';
 import type { Product } from '../types.ts';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
+import { selectOnFocus } from '../lib/selectOnFocus.ts';
 
 const UNITS = ['pcs', 'kg', 'g', 'litre', 'ml', 'dozen', 'pack', 'box', 'bag'];
 
@@ -176,6 +177,7 @@ export const ProductsView: React.FC = () => {
             </span>
             <input
               type="number"
+              onFocus={selectOnFocus}
               inputMode="decimal"
               min={0}
               step="any"
@@ -189,6 +191,7 @@ export const ProductsView: React.FC = () => {
             <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Warn below</span>
             <input
               type="number"
+              onFocus={selectOnFocus}
               inputMode="decimal"
               min={0}
               step="any"

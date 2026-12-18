@@ -146,14 +146,18 @@ export const ReportsView: React.FC = () => {
 
   const handleExportCsv = () => {
     const isShop = activeWorkspace.mode === 'business';
-    const header = ['Date', 'Type', 'Category', 'Description', 'Member', isShop ? 'Payment Method' : 'Visibility', 'Amount (PKR)'];
+    const quote = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const header = isShop
+      ? ['Date', 'Type', 'Category', 'Description', 'Customer / Supplier', 'Member', 'Payment Method', 'Amount (PKR)']
+      : ['Date', 'Type', 'Category', 'Description', 'Member', 'Visibility', 'Amount (PKR)'];
     const rows = periodTx.map((tx) => [
       tx.dateISO,
       tx.type,
-      `"${tx.category.replace(/"/g, '""')}"`,
-      `"${tx.description.replace(/"/g, '""')}"`,
-      `"${tx.memberName.replace(/"/g, '""')}"`,
-      `"${isShop ? tx.paymentMethod : tx.scope}"`,
+      quote(tx.category),
+      quote(tx.description),
+      ...(isShop ? [quote(tx.partyName ?? '')] : []),
+      quote(tx.memberName),
+      quote(isShop ? tx.paymentMethod : tx.scope),
       String(tx.amount),
     ]);
     const csv = [header.join(','), ...rows.map((r) => r.join(','))].join('\n');

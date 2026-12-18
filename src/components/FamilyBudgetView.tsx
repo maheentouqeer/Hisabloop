@@ -3,6 +3,7 @@ import { MONTH_OPTIONS } from '../lib/dates.ts';
 import { useApp } from '../context/AppContext.tsx';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
+import { selectOnFocus } from '../lib/selectOnFocus.ts';
 
 // Every home expense category from the backend, so each can get a budget.
 // Unset categories show 0; real limits come from the budgets table.
@@ -185,6 +186,7 @@ export const FamilyBudgetView: React.FC = () => {
                 </span>
                 <input
                   type="number"
+                  onFocus={selectOnFocus}
                   inputMode="numeric"
                   min={0}
                   value={categoryTotal}
@@ -201,6 +203,7 @@ export const FamilyBudgetView: React.FC = () => {
                     </span>
                     <input
                       type="number"
+                      onFocus={selectOnFocus}
                       inputMode="numeric"
                       min={0}
                       value={catInputs[cat]}
@@ -390,6 +393,7 @@ export const FamilyBudgetView: React.FC = () => {
                 </span>
                 <input
                   type="number"
+                  onFocus={selectOnFocus}
                   inputMode="numeric"
                   min={0}
                   value={categoryTotal}
@@ -410,6 +414,7 @@ export const FamilyBudgetView: React.FC = () => {
                       </span>
                       <input
                         type="number"
+                        onFocus={selectOnFocus}
                         inputMode="numeric"
                         min={0}
                         value={catInputs[cat]}

@@ -64,6 +64,7 @@ export interface Transaction {
   scope: TransactionScope;
   paymentMethod: PaymentMethod;
   quantity?: string;
+  partyName?: string; // shop customer or supplier
   monthKey: string; // e.g. '2026-12'
 }
 

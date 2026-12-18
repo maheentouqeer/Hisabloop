@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
+import { selectOnFocus } from '../lib/selectOnFocus.ts';
 import { shortDayLabel, todayISO } from '../lib/dates.ts';
 
 export const DailyClosingView: React.FC = () => {
@@ -192,7 +193,7 @@ export const DailyClosingView: React.FC = () => {
                 Expected closing cash
               </p>
               <p className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                {formatRs(cashSummary.nonCashExcluded)} non-cash excluded
+                {formatRs(cashSummary.nonCashExcluded)} non-cash sales not counted
               </p>
             </div>
             <span className="font-headline text-headline-md text-light-primary dark:text-dark-primary tabular-nums">
@@ -209,6 +210,7 @@ export const DailyClosingView: React.FC = () => {
             </span>
             <input
               type="number"
+              onFocus={selectOnFocus}
               inputMode="numeric"
               min={0}
               value={actualCashInput}

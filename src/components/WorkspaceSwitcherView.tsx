@@ -4,6 +4,7 @@ import { loadWorkspaceCardStats } from '../lib/backend.ts';
 import type { WorkspaceMode } from '../types.ts';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
+import { selectOnFocus } from '../lib/selectOnFocus.ts';
 
 export const WorkspaceSwitcherView: React.FC = () => {
   const {
@@ -240,6 +241,7 @@ export const WorkspaceSwitcherView: React.FC = () => {
                 </span>
                 <input
                   type="number"
+                  onFocus={selectOnFocus}
                   inputMode="numeric"
                   value={newInitialAmount}
                   onChange={(e) => setNewInitialAmount(e.target.value)}

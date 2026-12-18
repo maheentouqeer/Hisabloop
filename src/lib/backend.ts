@@ -274,7 +274,7 @@ export async function joinWorkspace(code: string): Promise<string> {
 export async function loadTransactions(workspace: Workspace, meta: WorkspaceMeta): Promise<Transaction[]> {
   const { data, error } = await supabase
     .from('transactions')
-    .select('id, type, amount, occurred_at, description, visibility, created_by, account_id, categories(name), transaction_payments(method, amount)')
+    .select('id, type, amount, occurred_at, description, party_name, visibility, created_by, account_id, categories(name), transaction_payments(method, amount)')
     .eq('workspace_id', workspace.id)
     .eq('status', 'confirmed')
     // Transfers move money between the family's own accounts; they are not
@@ -301,6 +301,7 @@ export async function loadTransactions(workspace: Workspace, meta: WorkspaceMeta
       memberName: meta.memberNames.get(t.created_by) ?? 'Member',
       scope,
       paymentMethod: toUiPayment(t.transaction_payments?.[0]?.method),
+      partyName: t.party_name ?? undefined,
       monthKey: monthKeyOf(iso),
     };
   });
