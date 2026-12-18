@@ -9,24 +9,8 @@ import type {
 } from '../types.ts';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
-
-interface SpeechRecognitionEventLike {
-  results: {
-    [index: number]: {
-      [index: number]: { transcript: string };
-    };
-  };
-}
-
-interface SpeechRecognitionLike {
-  lang: string;
-  interimResults: boolean;
-  maxAlternatives: number;
-  start: () => void;
-  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
-  onerror: (() => void) | null;
-  onend: (() => void) | null;
-}
+import { useVoiceInput } from '../lib/useVoiceInput.ts';
+import { VoiceLangButton } from './VoiceLangButton.tsx';
 
 export const AddTransactionView: React.FC = () => {
   const {
@@ -50,7 +34,6 @@ export const AddTransactionView: React.FC = () => {
   const [extractStatus, setExtractStatus] = useState<string | null>(null);
   const [extractError, setExtractError] = useState<string | null>(null);
   const [isExtracting, setIsExtracting] = useState(false);
-  const [isListening, setIsListening] = useState(false);
 
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState(
@@ -148,39 +131,15 @@ export const AddTransactionView: React.FC = () => {
     }
   };
 
-  const handleVoiceInput = () => {
-    const win = window as unknown as {
-      SpeechRecognition?: new () => SpeechRecognitionLike;
-      webkitSpeechRecognition?: new () => SpeechRecognitionLike;
-    };
-    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
-    if (!SpeechRec) {
-      showToast('Voice input is not available in this browser.');
-      return;
-    }
-    try {
-      const recognition = new SpeechRec();
-      recognition.lang = 'en-PK';
-      recognition.interimResults = false;
-      recognition.maxAlternatives = 1;
-      setIsListening(true);
-      recognition.onresult = (ev) => {
-        const transcript = ev.results[0]?.[0]?.transcript || '';
-        if (transcript) {
-          setSentence(transcript);
-          handleQuickExtract(transcript);
-        }
-      };
-      recognition.onerror = () => {
-        setIsListening(false);
-        showToast('Microphone unavailable.');
-      };
-      recognition.onend = () => setIsListening(false);
-      recognition.start();
-    } catch {
-      setIsListening(false);
-    }
-  };
+  const voice = useVoiceInput(
+    (text) => {
+      setSentence(text);
+      handleQuickExtract(text);
+    },
+    showToast
+  );
+  const isListening = voice.listening;
+  const handleVoiceInput = voice.toggle;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -265,9 +224,10 @@ export const AddTransactionView: React.FC = () => {
                 }
               }}
               placeholder={isBusiness ? 'e.g. Aaj 2000 dukaan ka kiraya diya' : 'e.g. Kal 2500 ki grocery li'}
-              aria-label="Describe transaction in everyday language"
+              aria-label="Describe transaction in everyday language" dir="auto"
               className="min-h-[44px] flex-1 rounded bg-light-surface-container-lowest/75 dark:bg-dark-surface border border-light-outline-variant/60 dark:border-dark-outline-variant px-gutter-md py-gutter-xs font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
             />
+            <VoiceLangButton lang={voice.lang} onChange={voice.setLang} disabled={isListening} className="shrink-0" />
             <button
               type="button"
               onClick={handleVoiceInput}

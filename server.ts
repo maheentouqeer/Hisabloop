@@ -120,7 +120,8 @@ For every Sale and Purchase: productName = the matching product name copied exac
 partyName = the customer (Sale) or supplier (Purchase) if mentioned, else "".`;
 
     const systemInstruction = `You turn short money notes from Pakistani families and small shopkeepers into bookkeeping entries.
-Notes may be in English, Roman Urdu or a mix ("aaj 1200 ki bijli ka bill diya", "kal 500 ki sabzi li", "Haji traders se 10 kg chawal 250 per kg liye").
+Notes may be in English, Roman Urdu, Urdu script or a mix ("aaj 1200 ki bijli ka bill diya", "kal 500 ki sabzi li", "Haji traders se 10 kg chawal 250 per kg liye", "کل پانچ سو کی سبزی لی").
+Notes often come from voice typing, so numbers may be words in any of these languages ("fifteen hundred" = 1500, "dhai hazar" = 2500, "پندرہ سو" = 1500, "بارہ سو" = 1200, "ڈیڑھ لاکھ" = 150000) and words may be misspelled. Read Urdu script exactly like Roman Urdu: کل = kal, آج = aaj, سبزی = sabzi, بجلی = bijli, تنخواہ = salary. Write descriptions in English or Roman Urdu, never Urdu script.
 
 Today is ${weekday}, ${today} (Asia/Karachi). date must be YYYY-MM-DD: "aaj"/today = ${today}; "kal" in the past tense = yesterday; "parson" = two days ago; a weekday name = the most recent such day. No date mentioned = ${today}.
 

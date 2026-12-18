@@ -5,25 +5,8 @@ import type { AiEntry, AiSaveEntry, PaymentMethod, Product, TransactionScope, Tr
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
 import { selectOnFocus } from '../lib/selectOnFocus.ts';
-
-interface SpeechRecognitionEventLike {
-  results: {
-    [index: number]: {
-      [index: number]: { transcript: string };
-    };
-  };
-}
-
-interface SpeechRecognitionLike {
-  lang: string;
-  interimResults: boolean;
-  maxAlternatives: number;
-  start: () => void;
-  stop: () => void;
-  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
-  onerror: (() => void) | null;
-  onend: (() => void) | null;
-}
+import { useVoiceInput } from '../lib/useVoiceInput.ts';
+import { VoiceLangButton } from './VoiceLangButton.tsx';
 
 const HOME_EXAMPLES = [
   'Kal 1500 ki sabzi aur 800 ka petrol dalwaya',
@@ -138,7 +121,6 @@ export const AiAssistantView: React.FC = () => {
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const [isExtracting, setIsExtracting] = useState(false);
-  const [isListening, setIsListening] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [saveErrors, setSaveErrors] = useState<string[]>([]);
@@ -274,40 +256,15 @@ export const AiAssistantView: React.FC = () => {
 
   const openPhotoPicker = () => photoInputRef.current?.click();
 
-  const handleVoiceInput = () => {
-    const win = window as unknown as {
-      SpeechRecognition?: new () => SpeechRecognitionLike;
-      webkitSpeechRecognition?: new () => SpeechRecognitionLike;
-    };
-    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
-    if (!SpeechRec) {
-      showToast('Voice input is not supported in this browser — please type instead.');
-      return;
-    }
-    try {
-      const recognition = new SpeechRec();
-      recognition.lang = 'en-PK';
-      recognition.interimResults = false;
-      recognition.maxAlternatives = 1;
-      setIsListening(true);
-      recognition.onresult = (event) => {
-        const transcript = event.results[0]?.[0]?.transcript || '';
-        if (transcript) {
-          setSentence(transcript);
-          runExtraction(transcript);
-        }
-      };
-      recognition.onerror = () => {
-        setIsListening(false);
-        showToast('Microphone unavailable — please type your entry.');
-      };
-      recognition.onend = () => setIsListening(false);
-      recognition.start();
-    } catch {
-      setIsListening(false);
-      showToast('Could not start voice input.');
-    }
-  };
+  const voice = useVoiceInput(
+    (text) => {
+      setSentence(text);
+      runExtraction(text);
+    },
+    showToast
+  );
+  const isListening = voice.listening;
+  const handleVoiceInput = voice.toggle;
 
   // ---- Edit, check and save ----------------------------------------------
 
@@ -752,7 +709,7 @@ export const AiAssistantView: React.FC = () => {
             </header>
             <textarea
               rows={3}
-              aria-label="What happened"
+              aria-label="What happened" dir="auto"
               value={sentence}
               onChange={(e) => setSentence(e.target.value)}
               onKeyDown={(e) => {
@@ -787,8 +744,9 @@ export const AiAssistantView: React.FC = () => {
                 }`}
               >
                 <Icon name={isListening ? 'graphic_eq' : 'mic'} className="text-[18px]" />
-                <span className="font-label text-label-lg">{isListening ? 'Listening…' : 'Voice input'}</span>
+                <span className="font-label text-label-lg">{isListening ? 'Listening… tap to stop' : 'Voice input'}</span>
               </button>
+              <VoiceLangButton lang={voice.lang} onChange={voice.setLang} disabled={isListening} />
               <button
                 type="button"
                 disabled={isExtracting}
@@ -951,7 +909,7 @@ export const AiAssistantView: React.FC = () => {
             }
           }}
           placeholder={`e.g. ${examples[0]}`}
-          aria-label="What happened"
+          aria-label="What happened" dir="auto"
           className="min-h-[44px] flex-1 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg py-gutter-xs font-body text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
         />
         <button
@@ -963,6 +921,12 @@ export const AiAssistantView: React.FC = () => {
         >
           <Icon name="photo_camera" className="text-[20px]" />
         </button>
+        <VoiceLangButton
+          lang={voice.lang}
+          onChange={voice.setLang}
+          disabled={isListening}
+          className="!rounded-full !min-w-[44px] !px-1 shrink-0"
+        />
         <button
           type="button"
           onClick={handleVoiceInput}
