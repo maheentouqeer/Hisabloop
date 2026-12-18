@@ -323,7 +323,7 @@ export const BusinessDashboard: React.FC = () => {
                 AI shop entry
               </p>
               <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                &ldquo;Shop ki sale 8500 hui&rdquo;
+                &ldquo;2 kg cheeni 180 per kg becha&rdquo;
               </p>
             </div>
           </div>

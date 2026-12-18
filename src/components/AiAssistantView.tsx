@@ -42,6 +42,35 @@ const inputClass =
   'min-h-[40px] w-full rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant px-gutter-sm py-1 font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none';
 const labelClass = 'font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant';
 
+/**
+ * Shrink a photo to at most 1600px on its longest side and re-encode it as
+ * JPEG, so phone pictures (often 4-10 MB) upload quickly.
+ */
+async function photoToJpeg(file: File): Promise<{ mimeType: string; data: string; previewUrl: string }> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('That file is not a picture we can read. Try a JPG or PNG photo.'));
+      el.src = url;
+    });
+    const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Could not prepare the photo.');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+    return { mimeType: 'image/jpeg', data: dataUrl.split(',')[1] ?? '', previewUrl: dataUrl };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 /** One entry on the review screen, as the user edits it. */
 interface Draft {
   key: number;
@@ -104,6 +133,9 @@ export const AiAssistantView: React.FC = () => {
 
   const [sentence, setSentence] = useState(aiDraftSentence);
   const [submittedSentence, setSubmittedSentence] = useState('');
+  // Thumbnail of the receipt photo the current entries came from.
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
   const [isExtracting, setIsExtracting] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -174,15 +206,16 @@ export const AiAssistantView: React.FC = () => {
 
   // ---- Read a sentence ----------------------------------------------------
 
-  const runExtraction = async (inputText: string) => {
+  const runExtraction = async (inputText: string, image?: { mimeType: string; data: string }) => {
     const clean = inputText.trim();
-    if (!clean) {
+    if (!clean && !image) {
       setErrorMessage('Type what happened first, e.g. "Kal 500 ki sabzi li".');
       return;
     }
     setErrorMessage(null);
     setSaveErrors([]);
     setSubmittedSentence(clean);
+    if (!image) setPhotoPreview(null);
     setIsExtracting(true);
 
     try {
@@ -197,9 +230,10 @@ export const AiAssistantView: React.FC = () => {
             ? { expense: categoryOptions('Expense') }
             : { expense: categoryOptions('Expense'), income: categoryOptions('Income') },
           products: isShop ? products.map((p) => ({ name: p.name, unit: p.unit })) : [],
+          image,
         }),
       });
-      const payload = (await res.json()) as { items?: AiEntry[]; error?: string };
+      const payload = (await res.json().catch(() => ({}))) as { items?: AiEntry[]; error?: string };
       if (!res.ok || !Array.isArray(payload.items)) {
         throw new Error(payload.error || 'The AI could not read that. Please try again.');
       }
@@ -220,6 +254,24 @@ export const AiAssistantView: React.FC = () => {
     runExtraction(aiDraftSentence);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const handlePhoto = async (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setErrorMessage('Please choose a photo (JPG or PNG) of the receipt.');
+      return;
+    }
+    try {
+      const photo = await photoToJpeg(file);
+      setPhotoPreview(photo.previewUrl);
+      // Any typed text goes along as a note, e.g. "JazzCash se diya".
+      runExtraction(sentence, { mimeType: photo.mimeType, data: photo.data });
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Could not read that photo.');
+    }
+  };
+
+  const openPhotoPicker = () => photoInputRef.current?.click();
 
   const handleVoiceInput = () => {
     const win = window as unknown as {
@@ -333,7 +385,7 @@ export const AiAssistantView: React.FC = () => {
       return;
     }
     const batch: { draft: Draft; entry: AiSaveEntry }[] = included.map((d) => {
-      const description = d.description.trim() || submittedSentence;
+      const description = d.description.trim() || submittedSentence || 'From receipt photo';
       if (isStock(d)) {
         return {
           draft: d,
@@ -383,6 +435,7 @@ export const AiAssistantView: React.FC = () => {
       showToast(`Saved ${result.saved} ${result.saved === 1 ? 'entry' : 'entries'}`);
       setDrafts(null);
       setSentence('');
+      setPhotoPreview(null);
       setActiveView('dashboard');
       return;
     }
@@ -689,8 +742,8 @@ export const AiAssistantView: React.FC = () => {
                 What happened?
               </h2>
               <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Type or say it in English or Roman Urdu. Several things in one sentence become separate entries for{' '}
-                {activeWorkspace.name}.
+                Type or say it in English or Roman Urdu, or take a photo of a receipt. Several things become separate
+                entries for {activeWorkspace.name}.
               </p>
             </header>
             <textarea
@@ -707,7 +760,19 @@ export const AiAssistantView: React.FC = () => {
               placeholder={`e.g. ${examples[0]}`}
               className="w-full rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md font-body text-body-lg text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
             />
-            <div className="flex items-center justify-between gap-gutter-sm">
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              aria-label="Receipt photo"
+              onChange={(e) => {
+                handlePhoto(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
               <button
                 type="button"
                 onClick={handleVoiceInput}
@@ -719,6 +784,15 @@ export const AiAssistantView: React.FC = () => {
               >
                 <Icon name={isListening ? 'graphic_eq' : 'mic'} className="text-[18px]" />
                 <span className="font-label text-label-lg">{isListening ? 'Listening…' : 'Voice input'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={isExtracting}
+                onClick={openPhotoPicker}
+                className="inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md py-gutter-sm rounded bg-light-secondary-container text-light-on-secondary-container hover:bg-light-surface-variant disabled:opacity-60 transition-colors"
+              >
+                <Icon name="photo_camera" className="text-[18px]" />
+                <span className="font-label text-label-lg">Receipt photo</span>
               </button>
               <button
                 type="button"
@@ -775,28 +849,42 @@ export const AiAssistantView: React.FC = () => {
                     ? `${drafts.length} ${drafts.length === 1 ? 'entry' : 'entries'} found`
                     : 'Your entries'}
                 </h2>
-                {submittedSentence && (
+                {(submittedSentence || photoPreview) && (
                   <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                    From: &ldquo;{submittedSentence}&rdquo;
+                    From: {photoPreview ? 'receipt photo' : ''}
+                    {photoPreview && submittedSentence ? ' + note ' : ''}
+                    {submittedSentence ? <>&ldquo;{submittedSentence}&rdquo;</> : null}
                   </p>
                 )}
               </div>
-              <Icon name="fact_check" className="text-[28px] text-light-primary dark:text-dark-primary shrink-0" />
+              {photoPreview ? (
+                <img
+                  src={photoPreview}
+                  alt="Receipt photo"
+                  className="w-14 h-14 object-cover rounded border border-light-outline-variant dark:border-dark-outline-variant shrink-0"
+                />
+              ) : (
+                <Icon name="fact_check" className="text-[28px] text-light-primary dark:text-dark-primary shrink-0" />
+              )}
             </header>
 
             {isExtracting ? (
               <div className="py-gutter-xl flex flex-col items-center gap-gutter-sm text-light-on-surface-variant">
                 <Icon name="hourglass_top" className="text-[28px] animate-pulse" />
-                <p className="font-body text-body-md">The AI is reading your sentence…</p>
+                <p className="font-body text-body-md">
+                  {photoPreview ? 'The AI is reading your receipt… (a few seconds)' : 'The AI is reading your sentence…'}
+                </p>
               </div>
             ) : drafts === null ? (
               <p className="py-gutter-lg font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Type what happened and press <strong>Read entries</strong>. Each thing you mention shows up here as a
-                separate entry. Nothing is saved until you press Save.
+                Type what happened and press <strong>Read entries</strong>, or take a <strong>Receipt photo</strong>. Each
+                thing shows up here as a separate entry. Nothing is saved until you press Save.
               </p>
             ) : drafts.length === 0 ? (
               <p className="py-gutter-lg font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                The AI found no money entry in that sentence. Try mentioning an amount, e.g. &ldquo;{examples[0]}&rdquo;.
+                {photoPreview
+                  ? 'The AI could not find any amounts on that photo. Try a clearer, closer picture of the receipt.'
+                  : <>The AI found no money entry in that sentence. Try mentioning an amount, e.g. &ldquo;{examples[0]}&rdquo;.</>}
               </p>
             ) : (
               <>
@@ -862,6 +950,15 @@ export const AiAssistantView: React.FC = () => {
           aria-label="What happened"
           className="min-h-[44px] flex-1 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg py-gutter-xs font-body text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
         />
+        <button
+          type="button"
+          disabled={isExtracting}
+          onClick={openPhotoPicker}
+          aria-label="Take a receipt photo"
+          className="w-11 h-11 rounded-full flex items-center justify-center shrink-0 bg-light-secondary-container text-light-on-secondary-container disabled:opacity-60"
+        >
+          <Icon name="photo_camera" className="text-[20px]" />
+        </button>
         <button
           type="button"
           onClick={handleVoiceInput}

@@ -13,7 +13,8 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
-app.use(express.json({ limit: '1mb' }));
+// Receipt photos arrive as base64 JPEG (the app shrinks them first).
+app.use(express.json({ limit: '6mb' }));
 
 function getGeminiClient() {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -31,6 +32,10 @@ const EXTRACTION_MODELS = ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'ge
 // Give up on one model after this long, and on the whole request after TOTAL.
 const ATTEMPT_TIMEOUT_MS = 6000;
 const TOTAL_TIMEOUT_MS = 15000;
+// Reading a photo takes longer than reading a sentence.
+const IMAGE_ATTEMPT_TIMEOUT_MS = 15000;
+const IMAGE_TOTAL_TIMEOUT_MS = 35000;
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 /** Clean a list of short names sent by the app (categories, products). */
 function cleanNames(value: unknown, max = 60): string[] {
@@ -54,6 +59,21 @@ function isoToday(): string {
 app.post('/api/ai/extract-transaction', async (req, res) => {
   try {
     const sentence = typeof req.body?.sentence === 'string' ? req.body.sentence.trim().slice(0, 1000) : '';
+    // Optional receipt photo: { mimeType, data } with data in base64.
+    const rawImage = req.body?.image as { mimeType?: unknown; data?: unknown } | undefined;
+    const image =
+      rawImage &&
+      typeof rawImage.mimeType === 'string' &&
+      IMAGE_TYPES.includes(rawImage.mimeType) &&
+      typeof rawImage.data === 'string' &&
+      /^[A-Za-z0-9+/=]+$/.test(rawImage.data.slice(0, 200)) &&
+      rawImage.data.length <= 6_000_000
+        ? { mimeType: rawImage.mimeType, data: rawImage.data }
+        : null;
+    if (rawImage && !image) {
+      res.status(400).json({ error: 'That photo could not be read. Please use a JPG or PNG picture.' });
+      return;
+    }
     const mode = req.body?.activeMode === 'business' ? 'business' : 'home';
     const today =
       typeof req.body?.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.body.today) ? req.body.today : isoToday();
@@ -71,7 +91,7 @@ app.post('/api/ai/extract-transaction', async (req, res) => {
           .slice(0, 200)
       : [];
 
-    if (!sentence) {
+    if (!sentence && !image) {
       res.status(400).json({ error: 'Please enter a sentence first.' });
       return;
     }
@@ -113,7 +133,17 @@ Rules:
 - description: short and clear, English with the Roman Urdu word if helpful, e.g. "Sabzi (vegetables)".
 - confidence: "High" if amount and meaning are clear, "Medium" if you had to guess something, "Low" if unsure.
 - otherMode: true only if the entry clearly belongs to the other kind of workspace (a household note in a shop, or a shop note in a household).
-- If the text contains no money event, return an empty items list.`;
+- If the text contains no money event, return an empty items list.
+
+Receipt photos: when a photo is attached it is a bill, receipt or invoice (printed or handwritten, English or Urdu). Any text sent with it is a note from the user that overrides the photo.
+- Use the date printed on the receipt if there is one and it is not after ${today}; otherwise ${today}.
+- ${
+      mode === 'home'
+        ? 'Household receipt: usually ONE Expense for the grand total (after discounts and tax), with the best matching category and the shop name in the description, e.g. "Imtiaz Supermarket groceries". Only split it if it clearly mixes very different kinds of spending.'
+        : 'Shop receipt: a supplier invoice for goods to resell = one Purchase entry per line item (productName, quantity, unit, unitPrice), partyName = the supplier name on the invoice. A bill for shop running costs (electricity, rent, transport, repairs) = one Expense for the total.'
+    }
+- Read amounts carefully; if a number is unclear, use your best reading and set confidence to "Low".
+- If the photo is not a receipt or has no readable amounts, return an empty items list.`;
 
     const entrySchema = {
       type: 'object',
@@ -154,17 +184,31 @@ Rules:
       required: ['items'],
     };
 
+    const contents = image
+      ? [
+          {
+            role: 'user',
+            parts: [
+              { inlineData: { mimeType: image.mimeType, data: image.data } },
+              { text: sentence ? `Note from the user: ${sentence}` : 'Read this receipt.' },
+            ],
+          },
+        ]
+      : sentence;
+    const totalTimeout = image ? IMAGE_TOTAL_TIMEOUT_MS : TOTAL_TIMEOUT_MS;
+    const attemptTimeout = image ? IMAGE_ATTEMPT_TIMEOUT_MS : ATTEMPT_TIMEOUT_MS;
+
     const startedAt = Date.now();
     let raw = '';
     for (const model of EXTRACTION_MODELS) {
-      const timeLeft = TOTAL_TIMEOUT_MS - (Date.now() - startedAt);
+      const timeLeft = totalTimeout - (Date.now() - startedAt);
       if (timeLeft <= 1000) break;
       const abort = new AbortController();
-      const timer = setTimeout(() => abort.abort(), Math.min(ATTEMPT_TIMEOUT_MS, timeLeft));
+      const timer = setTimeout(() => abort.abort(), Math.min(attemptTimeout, timeLeft));
       try {
         const response = await ai.models.generateContent({
           model,
-          contents: sentence,
+          contents,
           config: {
             systemInstruction,
             responseMimeType: 'application/json',
