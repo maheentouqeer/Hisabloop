@@ -54,7 +54,7 @@ export const HomeDashboard: React.FC = () => {
       income,
       expenses,
       expenseCount,
-      contributorCount: Math.max(incomeContributors.size, 1),
+      contributorCount: incomeContributors.size,
       budgetLimit,
       remainingBudget,
       usedPercent,

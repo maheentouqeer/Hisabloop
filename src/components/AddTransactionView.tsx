@@ -64,7 +64,7 @@ export const AddTransactionView: React.FC = () => {
   );
   const [dateLabel, setDateLabel] = useState(longDayLabel(todayISO()));
   const [description, setDescription] = useState('');
-  const [memberName, setMemberName] = useState(activeWorkspace.members[0]?.name || state.user.name);
+  const memberName = state.user.name;
   const [scope, setScope] = useState<TransactionScope>(
     isBusiness ? 'Shop register' : 'Shared household'
   );
@@ -403,19 +403,12 @@ export const AddTransactionView: React.FC = () => {
         <div className="grid grid-cols-2 gap-gutter-md">
           <label className="flex flex-col gap-gutter-xs">
             <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-              {txType === 'Income' ? 'Received by' : 'Paid by'}
+              Added by
             </span>
-            <select
-              value={memberName}
-              onChange={(e) => setMemberName(e.target.value)}
-              className="min-h-[44px] w-full rounded bg-light-surface-container-lowest/75 dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
-            >
-              {activeWorkspace.members.map((m) => (
-                <option key={m.id} value={m.name}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
+            {/* The backend records whoever is signed in; it can't be someone else. */}
+            <span className="min-h-[44px] w-full rounded bg-light-surface-container-low/60 dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface flex items-center">
+              {state.user.name} (you)
+            </span>
           </label>
 
           <label className="flex flex-col gap-gutter-xs">

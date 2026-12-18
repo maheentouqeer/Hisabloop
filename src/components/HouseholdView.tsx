@@ -5,9 +5,7 @@ import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
 
 export const HouseholdView: React.FC = () => {
-  const { state, activeWorkspace, addHouseholdMember, showToast } = useApp();
-  const [memberName, setMemberName] = useState('');
-  const [memberRole, setMemberRole] = useState<'Contributor' | 'Member'>('Contributor');
+  const { state, activeWorkspace, showToast } = useApp();
   const [showInviteForm, setShowInviteForm] = useState(false);
 
   const activeMonthObj = MONTH_OPTIONS.find((m) => m.key === state.selectedMonth) || MONTH_OPTIONS[0];
@@ -57,16 +55,17 @@ export const HouseholdView: React.FC = () => {
     };
   }, [activeWorkspace.members, activeWorkspace.id, state.transactions, state.selectedMonth]);
 
-  const handleInvite = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!memberName.trim()) {
-      showToast('Enter a family member name first');
-      return;
-    }
-    addHouseholdMember(memberName, memberRole);
-    setMemberName('');
-    setShowInviteForm(false);
-  };
+  // Members can't be added by name: each person signs up and joins with the
+  // code, and joins as a member (adds records, edits their own).
+  const joinSteps = (
+    <ol className="flex flex-col gap-gutter-xs list-decimal pl-5 font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+      <li>They create their own HisabSaathi account.</li>
+      <li>
+        They open <strong>Switch workspace</strong> and type the code under <strong>Join a family household</strong>.
+      </li>
+      <li>They appear here as a member and can add records. They can change only their own.</li>
+    </ol>
+  );
 
   const handleCopyCode = () => {
     if (!activeWorkspace.joinCode) return;
@@ -98,53 +97,32 @@ export const HouseholdView: React.FC = () => {
         </button>
       </section>
 
-      {/* Expandable Add Member Form on Mobile (or toggled anywhere) */}
+      {/* How a family member joins (toggled by Invite) */}
       {showInviteForm && (
         <article className="bg-light-surface-container-lowest/90 dark:bg-dark-surface-container/90 backdrop-blur-md border border-light-primary/40 rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
-          <div>
-            <h2 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
-              Add family member
-            </h2>
-            <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Include a spouse, parent, or child to track individual contributions and shared spending.
-            </p>
-          </div>
-          <form onSubmit={handleInvite} className="grid grid-cols-1 md:grid-cols-12 gap-gutter-md items-end">
-            <label className="md:col-span-5 flex flex-col gap-gutter-xs">
-              <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                Full name
-              </span>
-              <input
-                type="text"
-                value={memberName}
-                onChange={(e) => setMemberName(e.target.value)}
-                placeholder="e.g. Sara Khan"
-                className="min-h-[44px] w-full rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
-              />
-            </label>
-
-            <label className="md:col-span-4 flex flex-col gap-gutter-xs">
-              <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                Role
-              </span>
-              <select
-                value={memberRole}
-                onChange={(e) => setMemberRole(e.target.value as 'Contributor' | 'Member')}
-                className="min-h-[44px] w-full rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md font-body text-body-md text-light-on-surface dark:text-dark-on-surface"
+          <div className="flex items-center justify-between gap-gutter-md">
+            <div>
+              <h2 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+                How a family member joins
+              </h2>
+              {activeWorkspace.joinCode && (
+                <p className="font-mono text-title-lg text-light-primary dark:text-dark-primary tracking-wider">
+                  {activeWorkspace.joinCode}
+                </p>
+              )}
+            </div>
+            {activeWorkspace.joinCode && (
+              <button
+                type="button"
+                onClick={handleCopyCode}
+                className="inline-flex items-center gap-1 min-h-[44px] px-gutter-lg rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container shrink-0"
               >
-                <option value="Contributor">Contributor (Income &amp; Expenses)</option>
-                <option value="Member">Member (Expenses &amp; Groceries)</option>
-              </select>
-            </label>
-
-            <button
-              type="submit"
-              className="md:col-span-3 min-h-[44px] px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-lg inline-flex items-center justify-center gap-gutter-xs"
-            >
-              <Icon name="person_add" className="text-[18px]" />
-              <span>Add member</span>
-            </button>
-          </form>
+                <Icon name="content_copy" className="text-[18px]" />
+                <span>Copy code</span>
+              </button>
+            )}
+          </div>
+          {joinSteps}
         </article>
       )}
 
@@ -209,7 +187,7 @@ export const HouseholdView: React.FC = () => {
                             {m.name}
                           </p>
                           <p className="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                            {m.income > 0 ? `Contributed ${formatRs(m.income)}` : 'Grocery & errands'}
+                            {m.income > 0 ? `Contributed ${formatRs(m.income)}` : 'No income added this month'}
                           </p>
                         </div>
                       </div>
@@ -289,50 +267,10 @@ export const HouseholdView: React.FC = () => {
           )}
 
           <article className="bg-light-surface-container-lowest/75 dark:bg-dark-surface-container/80 backdrop-blur-md border border-light-outline-variant/60 dark:border-dark-outline-variant rounded-md p-gutter-xl shadow-sm flex flex-col gap-gutter-md">
-            <div>
-              <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-                Add family member
-              </h2>
-              <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Include a spouse, parent, or child to track spending.
-              </p>
-            </div>
-            <form onSubmit={handleInvite} className="flex flex-col gap-gutter-md">
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                  Full name
-                </span>
-                <input
-                  type="text"
-                  value={memberName}
-                  onChange={(e) => setMemberName(e.target.value)}
-                  placeholder="e.g. Sara Khan"
-                  className="min-h-[44px] w-full rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
-                />
-              </label>
-
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                  Role
-                </span>
-                <select
-                  value={memberRole}
-                  onChange={(e) => setMemberRole(e.target.value as 'Contributor' | 'Member')}
-                  className="min-h-[44px] w-full rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md font-body text-body-md text-light-on-surface dark:text-dark-on-surface"
-                >
-                  <option value="Contributor">Contributor (Income &amp; Expenses)</option>
-                  <option value="Member">Member (Expenses &amp; Groceries)</option>
-                </select>
-              </label>
-
-              <button
-                type="submit"
-                className="min-h-[44px] rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-lg inline-flex items-center justify-center gap-gutter-xs"
-              >
-                <Icon name="person_add" className="text-[18px]" />
-                <span>Add to household</span>
-              </button>
-            </form>
+            <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+              How a family member joins
+            </h2>
+            {joinSteps}
           </article>
         </div>
       </div>

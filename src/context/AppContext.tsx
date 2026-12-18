@@ -57,7 +57,6 @@ interface AppContextValue {
   convertPurchasedGroceriesToExpense: (itemIds?: string[]) => number;
   completeDailyClosing: (record: Omit<DailyClosingRecord, 'id'>) => void;
   updateCategoryLimits: (limits: Record<string, number>) => void;
-  addHouseholdMember: (name: string, role: 'Contributor' | 'Member') => void;
   markNotificationsRead: () => void;
   refreshData: () => void;
   /** Backend category names for an entry type in the active workspace. */
@@ -417,17 +416,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [openWorkspace, showToast]
   );
 
-  const addHouseholdMember = useCallback(
-    (name: string) => {
-      // Members join with the workspace code; nobody can be added by name.
-      const code = activeWorkspace.joinCode;
-      showToast(
-        code ? `Ask ${name.trim() || 'them'} to sign up and join with code ${code}` : 'Only the owner or an admin can see the join code'
-      );
-    },
-    [activeWorkspace.joinCode, showToast]
-  );
-
   // ---- Transactions ------------------------------------------------------
 
   const addTransaction = useCallback(
@@ -637,7 +625,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     convertPurchasedGroceriesToExpense,
     completeDailyClosing,
     updateCategoryLimits,
-    addHouseholdMember,
     markNotificationsRead,
     refreshData,
     categoryOptions,

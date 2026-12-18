@@ -33,6 +33,7 @@ export const TransactionsView: React.FC = () => {
     deleteTransaction,
     setActiveView,
     setAddTxInitialType,
+    categoryOptions,
   } = useApp();
 
   const [search, setSearch] = useState('');
@@ -274,12 +275,21 @@ export const TransactionsView: React.FC = () => {
                   </label>
                   <label className="flex flex-col gap-gutter-xs">
                     <span className="font-label text-label-sm text-light-on-surface-variant">Category</span>
-                    <input
-                      type="text"
+                    {/* Only real categories, so the saved category is the one shown. */}
+                    <select
                       value={editingTx.category}
                       onChange={(e) => setEditingTx({ ...editingTx, category: e.target.value })}
                       className="min-h-[42px] rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant px-gutter-md font-body text-body-md text-light-on-surface dark:text-dark-on-surface"
-                    />
+                    >
+                      {(() => {
+                        const opts = categoryOptions(editingTx.type);
+                        return (opts.includes(editingTx.category) ? opts : [editingTx.category, ...opts]).map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ));
+                      })()}
+                    </select>
                   </label>
                 </div>
 
@@ -373,6 +383,12 @@ export const TransactionsView: React.FC = () => {
                   </div>
                   ) : (
                   <div className="flex items-center gap-gutter-xs">
+                    {/* Shop records can't be edited (stock and cash depend on them): delete and record again. */}
+                    {isBusiness ? (
+                      <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-[160px] text-right">
+                        To correct it, delete and record again
+                      </span>
+                    ) : (
                     <button
                       type="button"
                       onClick={() => setEditingTx(selectedTx)}
@@ -381,6 +397,7 @@ export const TransactionsView: React.FC = () => {
                       <Icon name="edit" className="text-[16px]" />
                       <span>Edit</span>
                     </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteId(selectedTx.id)}
