@@ -4,6 +4,7 @@ import { resolveDateISO } from '../lib/dates.ts';
 import type { PaymentMethod, Product } from '../types.ts';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
+import { selectOnFocus } from '../lib/selectOnFocus.ts';
 
 type Kind = 'sale' | 'purchase';
 
@@ -272,6 +273,7 @@ export const StockEntryForm: React.FC<{ kind: Kind }> = ({ kind }) => {
                       </span>
                       <input
                         type="number"
+                        onFocus={selectOnFocus}
                         inputMode="decimal"
                         min={0}
                         step="any"
@@ -286,6 +288,7 @@ export const StockEntryForm: React.FC<{ kind: Kind }> = ({ kind }) => {
                       </span>
                       <input
                         type="number"
+                        onFocus={selectOnFocus}
                         inputMode="decimal"
                         min={0}
                         step="any"

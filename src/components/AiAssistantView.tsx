@@ -4,6 +4,7 @@ import { longDayLabel, monthKeyOf, todayISO } from '../lib/dates.ts';
 import type { AiEntry, AiSaveEntry, PaymentMethod, Product, TransactionScope, TransactionType } from '../types.ts';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
+import { selectOnFocus } from '../lib/selectOnFocus.ts';
 
 interface SpeechRecognitionEventLike {
   results: {
@@ -564,6 +565,7 @@ export const AiAssistantView: React.FC = () => {
               </span>
               <input
                 type="number"
+                onFocus={selectOnFocus}
                 inputMode="decimal"
                 min={0}
                 step="any"
@@ -576,6 +578,7 @@ export const AiAssistantView: React.FC = () => {
               <span className={labelClass}>{d.type === 'Sale' ? 'Selling price' : 'Cost'} per unit (Rs.)</span>
               <input
                 type="number"
+                onFocus={selectOnFocus}
                 inputMode="decimal"
                 min={0}
                 step="any"
@@ -612,6 +615,7 @@ export const AiAssistantView: React.FC = () => {
               <span className={labelClass}>Amount (Rs.)</span>
               <input
                 type="number"
+                onFocus={selectOnFocus}
                 inputMode="decimal"
                 min={0}
                 step="any"
