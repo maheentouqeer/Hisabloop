@@ -165,12 +165,22 @@ export const HomeDashboard: React.FC = () => {
               Remaining household budget
             </p>
             <p className="font-headline text-display-lg-mobile text-light-on-primary tabular-nums mt-gutter-xs">
-              {formatRs(summary.remainingBudget)}
+              {summary.budgetLimit > 0 ? formatRs(summary.remainingBudget) : 'No budget set'}
             </p>
           </div>
-          <span className="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary-container shrink-0">
-            <span className="font-label text-label-md tabular-nums">{summary.usedPercent}% used</span>
-          </span>
+          {summary.budgetLimit > 0 ? (
+            <span className="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary-container shrink-0">
+              <span className="font-label text-label-md tabular-nums">{summary.usedPercent}% used</span>
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setActiveView('budget')}
+              className="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary-container shrink-0 font-label text-label-md"
+            >
+              Set budget
+            </button>
+          )}
         </header>
 
         <div className="w-full h-2 rounded-full bg-light-primary-container overflow-hidden">
@@ -210,12 +220,27 @@ export const HomeDashboard: React.FC = () => {
             <Icon name="savings" className="text-[20px] text-light-on-primary-container" />
           </div>
           <div>
-            <p className="font-headline text-headline-lg text-light-on-primary tabular-nums">
-              {formatRs(summary.remainingBudget)}
-            </p>
-            <p className="font-label text-label-md text-light-on-primary-container mt-gutter-xs">
-              of {formatRs(summary.budgetLimit)} limit ({summary.usedPercent}% used)
-            </p>
+            {summary.budgetLimit > 0 ? (
+              <>
+                <p className="font-headline text-headline-lg text-light-on-primary tabular-nums">
+                  {formatRs(summary.remainingBudget)}
+                </p>
+                <p className="font-label text-label-md text-light-on-primary-container mt-gutter-xs">
+                  of {formatRs(summary.budgetLimit)} limit ({summary.usedPercent}% used)
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="font-headline text-headline-lg text-light-on-primary">No budget set</p>
+                <button
+                  type="button"
+                  onClick={() => setActiveView('budget')}
+                  className="font-label text-label-md text-light-on-primary-container mt-gutter-xs hover:underline"
+                >
+                  Set category budgets &rarr;
+                </button>
+              </>
+            )}
           </div>
         </article>
 
