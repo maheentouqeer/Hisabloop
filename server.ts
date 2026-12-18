@@ -32,61 +32,126 @@ const EXTRACTION_MODELS = ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'ge
 const ATTEMPT_TIMEOUT_MS = 6000;
 const TOTAL_TIMEOUT_MS = 15000;
 
+/** Clean a list of short names sent by the app (categories, products). */
+function cleanNames(value: unknown, max = 60): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((v): v is string => typeof v === 'string')
+    .map((v) => v.trim().slice(0, 60))
+    .filter(Boolean)
+    .slice(0, max);
+}
+
+function isoToday(): string {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
+}
+
+/**
+ * Turn one sentence (English, Roman Urdu or mixed) into a list of entries for
+ * the user to review. Nothing is saved here: the app shows the entries and
+ * saves only what the user confirms.
+ */
 app.post('/api/ai/extract-transaction', async (req, res) => {
   try {
-    const sentence = typeof req.body?.sentence === 'string' ? req.body.sentence.trim() : '';
-    const activeMode = req.body?.activeMode === 'business' ? 'business' : 'home';
-    const currentDate =
-      typeof req.body?.currentDate === 'string' && req.body.currentDate.trim()
-        ? req.body.currentDate.trim()
-        : new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Karachi' });
+    const sentence = typeof req.body?.sentence === 'string' ? req.body.sentence.trim().slice(0, 1000) : '';
+    const mode = req.body?.activeMode === 'business' ? 'business' : 'home';
+    const today =
+      typeof req.body?.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.body.today) ? req.body.today : isoToday();
+    const expenseCategories = cleanNames(req.body?.categories?.expense);
+    const incomeCategories = cleanNames(req.body?.categories?.income);
+    const products = Array.isArray(req.body?.products)
+      ? (req.body.products as unknown[])
+          .map((p) => {
+            const r = p as { name?: unknown; unit?: unknown };
+            return typeof r?.name === 'string' && r.name.trim()
+              ? `${r.name.trim().slice(0, 60)} (${typeof r.unit === 'string' ? r.unit.slice(0, 12) : 'pcs'})`
+              : '';
+          })
+          .filter(Boolean)
+          .slice(0, 200)
+      : [];
 
     if (!sentence) {
-      res.status(400).json({ error: 'Please enter a transaction sentence to extract.' });
+      res.status(400).json({ error: 'Please enter a sentence first.' });
       return;
     }
 
     const ai = getGeminiClient();
     if (!ai) {
-      res.status(503).json({
-        error: 'Gemini API key is not configured on the server. Please add GEMINI_API_KEY in Settings > Secrets.',
-      });
+      res.status(503).json({ error: 'The AI is not set up on the server (GEMINI_API_KEY is missing).' });
       return;
     }
 
-    const systemInstruction = `You are HisabSaathi's bilingual financial transaction parser for Pakistani families and small shopkeepers.
-Users enter short sentences in English, Roman Urdu, or mixed English + Roman Urdu (examples written as if today were Dec 17, 2026:
-- "Aaj 1200 ki bijli ka bill pay kiya." -> amount: 1200, type: "Expense", category: "Electricity & utilities", dateLabel: "Today, Dec 17, 2026", description: "Bijli ka bill (Electricity bill)", targetMode: "home"
-- "Shop ki sale 8500 hui." -> amount: 8500, type: "Sale", category: "Daily sales", dateLabel: "Today, Dec 17, 2026", description: "Counter shop sales", targetMode: "business"
-- "Kal 500 ki sabzi li thi." -> amount: 500, type: "Expense", category: "Groceries", dateLabel: "Dec 16, 2026", description: "Sabzi (Vegetables)", targetMode: "home"
-- "Bought 3 bags of rice for Rs. 5,400." -> amount: 5400, type: "Expense", category: "Groceries", dateLabel: "Today, Dec 17, 2026", description: "3 bags of rice", targetMode: "home"
-- "Haji traders se 9500 ka stock khareeda." -> amount: 9500, type: "Purchase", category: "Stock purchases", dateLabel: "Today, Dec 17, 2026", description: "Wholesale stock from Haji Traders", targetMode: "business"
-).
+    const weekday = new Date(`${today}T12:00:00+05:00`).toLocaleDateString('en-US', {
+      weekday: 'long',
+      timeZone: 'Asia/Karachi',
+    });
 
-Current reference date is ${currentDate}. Current active mode is ${activeMode}.
-Extract exact structured fields:
-- amount: positive integer in PKR (convert words or "k" like "2.5k" -> 2500; default 0 if completely absent)
-- type: one of "Expense", "Income", "Sale", "Purchase"
-- category: concise English category (e.g., "Groceries", "Electricity & utilities", "Education", "Health", "Transport", "Income", "Daily sales", "Stock purchases", "Shop utilities", "Other")
-- dateLabel: concise readable date such as "Dec 17, 2026" ("aaj"/today = the reference date ${currentDate}; "kal"/yesterday = the day before it; "parson" = two days before it)
-- description: clear concise English + Roman Urdu reference if helpful
-- targetMode: "home" or "business" (infer from context like shop/dukan/sale/stock/wholesale -> "business", ghar/grocery/sabzi/school/salary -> "home", otherwise default to "${activeMode}")
-- paymentMethod: one of "Cash", "Bank / Card", "JazzCash" (default "Cash" unless bank/card/jazzcash/easypaisa mentioned)
-- confidence: "High", "Medium", or "Low"`;
+    const modeRules =
+      mode === 'home'
+        ? `The user is in a HOUSEHOLD workspace. Allowed types: "Expense", "Income".
+Expense categories (use exactly one of these): ${expenseCategories.join(', ') || 'Other'}.
+Income categories (use exactly one of these): ${incomeCategories.join(', ') || 'Other'}.
+Leave productName "", quantity 0, unit "", unitPrice 0, partyName "".`
+        : `The user is in a SHOP workspace. Allowed types: "Sale" (goods sold to a customer), "Purchase" (goods bought to resell, i.e. stock), "Expense" (shop running costs such as rent, bills, salaries, transport).
+Expense categories (use exactly one of these): ${expenseCategories.join(', ') || 'Other'}.
+The shop's products: ${products.join(', ') || '(none yet)'}.
+For every Sale and Purchase: productName = the matching product name copied exactly from the list (match synonyms and Urdu words, e.g. cheeni = Sugar, chawal = Rice, aata = Flour); if nothing matches, write the product's plain English name. quantity = how many units; unit = the unit (kg, g, litre, ml, dozen, pack, box, bag or pcs; use the product's unit from the list when it matches); unitPrice = price per unit. If only a total is given, set unitPrice = total / quantity. One product per entry: "2 kg sugar aur 1 kg chawal becha" is two Sale entries. category for Sale/Purchase = "".
+partyName = the customer (Sale) or supplier (Purchase) if mentioned, else "".`;
 
-    const responseSchema = {
+    const systemInstruction = `You turn short money notes from Pakistani families and small shopkeepers into bookkeeping entries.
+Notes may be in English, Roman Urdu or a mix ("aaj 1200 ki bijli ka bill diya", "kal 500 ki sabzi li", "Haji traders se 10 kg chawal 250 per kg liye").
+
+Today is ${weekday}, ${today} (Asia/Karachi). date must be YYYY-MM-DD: "aaj"/today = ${today}; "kal" in the past tense = yesterday; "parson" = two days ago; a weekday name = the most recent such day. No date mentioned = ${today}.
+
+${modeRules}
+
+Rules:
+- Make one entry per separate money event. "1500 ki sabzi aur 800 ka petrol" = two entries.
+- amount = the entry's total in PKR as a plain number ("2.5k" = 2500, "1 lakh" = 100000, "dhai hazar" = 2500).
+- paymentMethod: "JazzCash" for JazzCash or Easypaisa, "Bank / Card" for bank, card or transfer, otherwise "Cash".
+- description: short and clear, English with the Roman Urdu word if helpful, e.g. "Sabzi (vegetables)".
+- confidence: "High" if amount and meaning are clear, "Medium" if you had to guess something, "Low" if unsure.
+- otherMode: true only if the entry clearly belongs to the other kind of workspace (a household note in a shop, or a shop note in a household).
+- If the text contains no money event, return an empty items list.`;
+
+    const entrySchema = {
       type: 'object',
       properties: {
-        amount: { type: 'number', description: 'Transaction amount in PKR' },
-        type: { type: 'string', description: 'One of Expense, Income, Sale, Purchase' },
-        category: { type: 'string', description: 'Transaction category' },
-        dateLabel: { type: 'string', description: 'Readable date string e.g. Dec 17, 2026' },
-        description: { type: 'string', description: 'Clean transaction description' },
-        targetMode: { type: 'string', description: 'home or business' },
-        paymentMethod: { type: 'string', description: 'Cash, Bank / Card, or JazzCash' },
-        confidence: { type: 'string', description: 'High, Medium, or Low' },
+        type: { type: 'string', enum: mode === 'home' ? ['Expense', 'Income'] : ['Sale', 'Purchase', 'Expense'] },
+        amount: { type: 'number' },
+        category: { type: 'string' },
+        date: { type: 'string', description: 'YYYY-MM-DD' },
+        description: { type: 'string' },
+        paymentMethod: { type: 'string', enum: ['Cash', 'Bank / Card', 'JazzCash'] },
+        productName: { type: 'string' },
+        quantity: { type: 'number' },
+        unit: { type: 'string' },
+        unitPrice: { type: 'number' },
+        partyName: { type: 'string' },
+        confidence: { type: 'string', enum: ['High', 'Medium', 'Low'] },
+        otherMode: { type: 'boolean' },
       },
-      required: ['amount', 'type', 'category', 'dateLabel', 'description', 'targetMode', 'paymentMethod', 'confidence'],
+      required: [
+        'type',
+        'amount',
+        'category',
+        'date',
+        'description',
+        'paymentMethod',
+        'productName',
+        'quantity',
+        'unit',
+        'unitPrice',
+        'partyName',
+        'confidence',
+        'otherMode',
+      ],
+    };
+    const responseSchema = {
+      type: 'object',
+      properties: { items: { type: 'array', items: entrySchema } },
+      required: ['items'],
     };
 
     const startedAt = Date.now();
@@ -125,13 +190,11 @@ Extract exact structured fields:
       return;
     }
 
-    const parsed = JSON.parse(raw);
-    res.json({ extracted: parsed });
+    const parsed = JSON.parse(raw) as { items?: unknown };
+    res.json({ items: Array.isArray(parsed.items) ? parsed.items : [] });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to extract transaction details.';
-    const status = typeof (err as { status?: number })?.status === 'number' ? (err as { status: number }).status : 500;
-    console.error('Gemini extraction error:', err);
-    res.status(status >= 400 && status < 600 ? status : 500).json({ error: message });
+    console.error('AI extraction error:', err);
+    res.status(500).json({ error: 'The AI could not read that. Please try again or fill in the form yourself.' });
   }
 });
 

@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
-import { longDayLabel, monthKeyOf, resolveDateISO, todayISO } from '../lib/dates.ts';
-import type { ExtractedTransaction, PaymentMethod, TransactionType, WorkspaceMode } from '../types.ts';
+import { longDayLabel, monthKeyOf, todayISO } from '../lib/dates.ts';
+import type { AiEntry, AiSaveEntry, PaymentMethod, Product, TransactionScope, TransactionType } from '../types.ts';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
 
@@ -24,55 +24,165 @@ interface SpeechRecognitionLike {
   onend: (() => void) | null;
 }
 
-const EXAMPLE_PROMPTS: { text: string; modeLabel: string }[] = [
-  { text: 'Aaj 1200 ki bijli ka bill pay kiya.', modeLabel: 'Home' },
-  { text: 'Shop ki sale 8500 hui.', modeLabel: 'Business' },
-  { text: 'Kal 500 ki sabzi li thi.', modeLabel: 'Home' },
-  { text: 'Bought 3 bags of rice for Rs. 5,400.', modeLabel: 'Home' },
+const HOME_EXAMPLES = [
+  'Kal 1500 ki sabzi aur 800 ka petrol dalwaya',
+  'Salary aayi 85000 bank mein',
+  'Aaj 3200 ka bijli ka bill JazzCash se diya',
 ];
+const SHOP_EXAMPLES = [
+  '2 kg cheeni 180 per kg becha',
+  'Haji Traders se 10 kg chawal 250 per kg khareeda',
+  'Aaj 2000 dukaan ka kiraya diya',
+];
+
+const UNITS = ['pcs', 'kg', 'g', 'litre', 'ml', 'dozen', 'pack', 'box', 'bag'];
+const NEW_PRODUCT = '__new__';
+
+const inputClass =
+  'min-h-[40px] w-full rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant px-gutter-sm py-1 font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none';
+const labelClass = 'font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant';
+
+/** One entry on the review screen, as the user edits it. */
+interface Draft {
+  key: number;
+  include: boolean;
+  type: TransactionType;
+  amount: string;
+  category: string;
+  date: string;
+  description: string;
+  paymentMethod: PaymentMethod;
+  scope: TransactionScope;
+  /** Shop sale/purchase: a product id, NEW_PRODUCT, or '' (not picked). */
+  productId: string;
+  newProductName: string;
+  newProductUnit: string;
+  quantity: string;
+  unitPrice: string;
+  partyName: string;
+  confidence: AiEntry['confidence'];
+  otherMode: boolean;
+  /** What the AI called the product, to explain an unmatched one. */
+  aiProductName: string;
+}
+
+const isStock = (d: Draft) => d.type === 'Sale' || d.type === 'Purchase';
+const num = (v: string) => Math.max(0, Number(v) || 0);
+const draftTotal = (d: Draft) => (isStock(d) ? num(d.quantity) * num(d.unitPrice) : num(d.amount));
+const fmtQty = (n: number) => String(Number(n.toFixed(3)));
+
+function titleCase(s: string): string {
+  return s.trim().replace(/\s+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/** The shop product a name refers to: exact name first, then a partial match. */
+function findProduct(products: Product[], name: string): Product | undefined {
+  const n = name.trim().toLowerCase();
+  if (!n) return undefined;
+  return (
+    products.find((p) => p.name.toLowerCase() === n) ??
+    products.find((p) => p.name.toLowerCase().includes(n) || n.includes(p.name.toLowerCase()))
+  );
+}
 
 export const AiAssistantView: React.FC = () => {
   const {
     state,
     activeWorkspace,
+    products,
     setActiveView,
-    addTransaction,
-    switchWorkspace,
     showToast,
     aiDraftSentence,
     setAiDraftSentence,
+    categoryOptions,
     matchCategory,
+    saveAiEntries,
   } = useApp();
 
-  const [sentence, setSentence] = useState(aiDraftSentence || 'Aaj 1200 ki bijli ka bill pay kiya.');
-  const [submittedSentence, setSubmittedSentence] = useState('Aaj 1200 ki bijli ka bill pay kiya.');
+  const isShop = activeWorkspace.mode === 'business';
+  const examples = isShop ? SHOP_EXAMPLES : HOME_EXAMPLES;
+
+  const [sentence, setSentence] = useState(aiDraftSentence);
+  const [submittedSentence, setSubmittedSentence] = useState('');
   const [isExtracting, setIsExtracting] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [saveErrors, setSaveErrors] = useState<string[]>([]);
+  // null = nothing read yet; [] = the AI found no money entry.
+  const [drafts, setDrafts] = useState<Draft[] | null>(null);
 
-  const [amount, setAmount] = useState('1200');
-  const [txType, setTxType] = useState<TransactionType>('Expense');
-  const [category, setCategory] = useState('Electricity & utilities');
-  const [dateLabel, setDateLabel] = useState('Today');
-  const [description, setDescription] = useState('Bijli ka bill (Electricity bill)');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash');
-  const [confidence, setConfidence] = useState<'High' | 'Medium' | 'Low'>('High');
-  const [targetWorkspaceId, setTargetWorkspaceId] = useState<string>(
-    state.workspaces.find((w) => w.mode === 'home')?.id || activeWorkspace.id
-  );
+  // Entries belong to one workspace: start over if the user switches.
+  const workspaceRef = useRef(activeWorkspace.id);
+  useEffect(() => {
+    if (workspaceRef.current !== activeWorkspace.id) {
+      workspaceRef.current = activeWorkspace.id;
+      setDrafts(null);
+      setSaveErrors([]);
+    }
+  }, [activeWorkspace.id]);
 
-  const numericAmount = Math.max(0, Number(amount) || 0);
+  const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+
+  // ---- AI entry -> editable draft ----------------------------------------
+
+  const toDraft = (e: AiEntry, key: number): Draft => {
+    const allowed: TransactionType[] = isShop ? ['Sale', 'Purchase', 'Expense'] : ['Expense', 'Income'];
+    const type: TransactionType = allowed.includes(e.type) ? e.type : 'Expense';
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(e.date ?? '') && e.date <= todayISO() ? e.date : todayISO();
+    const base: Draft = {
+      key,
+      include: !e.otherMode,
+      type,
+      amount: e.amount > 0 ? String(e.amount) : '',
+      category: '',
+      date,
+      description: (e.description ?? '').trim(),
+      paymentMethod: ['Cash', 'Bank / Card', 'JazzCash'].includes(e.paymentMethod) ? e.paymentMethod : 'Cash',
+      scope: 'Shared household',
+      productId: '',
+      newProductName: '',
+      newProductUnit: 'pcs',
+      quantity: '',
+      unitPrice: '',
+      partyName: (e.partyName ?? '').trim(),
+      confidence: e.confidence ?? 'Medium',
+      otherMode: Boolean(e.otherMode),
+      aiProductName: (e.productName ?? '').trim(),
+    };
+
+    if (type === 'Sale' || type === 'Purchase') {
+      const match = findProduct(products, base.aiProductName);
+      const qty = e.quantity > 0 ? e.quantity : 0;
+      let price = e.unitPrice > 0 ? e.unitPrice : qty > 0 && e.amount > 0 ? e.amount / qty : 0;
+      if (!price && match) price = type === 'Sale' ? match.sellingPrice : match.avgUnitCost;
+      const unit = (e.unit ?? '').trim().toLowerCase();
+      return {
+        ...base,
+        productId: match ? match.id : type === 'Purchase' && base.aiProductName ? NEW_PRODUCT : '',
+        newProductName: match ? '' : titleCase(base.aiProductName),
+        newProductUnit: UNITS.includes(unit) ? unit : unit === 'liter' || unit === 'ltr' ? 'litre' : 'pcs',
+        quantity: qty ? fmtQty(qty) : '',
+        unitPrice: price ? String(Math.round(price * 100) / 100) : '',
+      };
+    }
+
+    const options = categoryOptions(type);
+    const category = options.includes(e.category) ? e.category : matchCategory(type, e.category || base.description);
+    return { ...base, category };
+  };
+
+  // ---- Read a sentence ----------------------------------------------------
 
   const runExtraction = async (inputText: string) => {
     const clean = inputText.trim();
     if (!clean) {
-      setErrorMessage('Please enter a sentence in English or Roman Urdu.');
+      setErrorMessage('Type what happened first, e.g. "Kal 500 ki sabzi li".');
       return;
     }
-
     setErrorMessage(null);
+    setSaveErrors([]);
     setSubmittedSentence(clean);
-    setAiDraftSentence(clean);
     setIsExtracting(true);
 
     try {
@@ -82,39 +192,34 @@ export const AiAssistantView: React.FC = () => {
         body: JSON.stringify({
           sentence: clean,
           activeMode: activeWorkspace.mode,
-          currentDate: longDayLabel(todayISO()),
+          today: todayISO(),
+          categories: isShop
+            ? { expense: categoryOptions('Expense') }
+            : { expense: categoryOptions('Expense'), income: categoryOptions('Income') },
+          products: isShop ? products.map((p) => ({ name: p.name, unit: p.unit })) : [],
         }),
       });
-
-      const payload = (await res.json()) as { extracted?: ExtractedTransaction; error?: string };
-      if (!res.ok || !payload.extracted) {
-        throw new Error(payload.error || 'Could not extract transaction details.');
+      const payload = (await res.json()) as { items?: AiEntry[]; error?: string };
+      if (!res.ok || !Array.isArray(payload.items)) {
+        throw new Error(payload.error || 'The AI could not read that. Please try again.');
       }
-
-      const ext = payload.extracted;
-      setAmount(String(ext.amount ?? 0));
-      const validTypes: TransactionType[] = ['Expense', 'Income', 'Sale', 'Purchase'];
-      setTxType(validTypes.includes(ext.type) ? ext.type : 'Expense');
-      setCategory(ext.category || 'Other');
-      setDateLabel(ext.dateLabel || 'Today');
-      setDescription(ext.description || clean);
-      const validMethods: PaymentMethod[] = ['Cash', 'Bank / Card', 'JazzCash'];
-      setPaymentMethod(validMethods.includes(ext.paymentMethod) ? ext.paymentMethod : 'Cash');
-      setConfidence(ext.confidence === 'Low' || ext.confidence === 'Medium' ? ext.confidence : 'High');
-
-      const desiredMode: WorkspaceMode = ext.targetMode === 'business' ? 'business' : 'home';
-      const matchingWs = state.workspaces.find((w) => w.mode === desiredMode);
-      if (matchingWs) {
-        setTargetWorkspaceId(matchingWs.id);
-      }
-
-      showToast('AI extracted details — review and confirm');
+      setDrafts(payload.items.map((e, i) => toDraft(e, Date.now() + i)));
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Extraction failed. Please try again.');
+      setErrorMessage(err instanceof Error ? err.message : 'The AI could not read that. Please try again.');
     } finally {
       setIsExtracting(false);
     }
   };
+
+  // A sentence handed over from another screen is read straight away (once).
+  const handedOver = useRef(false);
+  useEffect(() => {
+    if (handedOver.current || !aiDraftSentence) return;
+    handedOver.current = true;
+    setAiDraftSentence('');
+    runExtraction(aiDraftSentence);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleVoiceInput = () => {
     const win = window as unknown as {
@@ -123,10 +228,9 @@ export const AiAssistantView: React.FC = () => {
     };
     const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
     if (!SpeechRec) {
-      showToast('Voice dictation is not supported in this browser — type your entry instead.');
+      showToast('Voice input is not supported in this browser — please type instead.');
       return;
     }
-
     try {
       const recognition = new SpeechRec();
       recognition.lang = 'en-PK';
@@ -144,9 +248,7 @@ export const AiAssistantView: React.FC = () => {
         setIsListening(false);
         showToast('Microphone unavailable — please type your entry.');
       };
-      recognition.onend = () => {
-        setIsListening(false);
-      };
+      recognition.onend = () => setIsListening(false);
       recognition.start();
     } catch {
       setIsListening(false);
@@ -154,35 +256,402 @@ export const AiAssistantView: React.FC = () => {
     }
   };
 
-  const handleConfirmSave = () => {
-    if (numericAmount <= 0) {
-      setErrorMessage('Amount must be greater than Rs. 0 before saving.');
+  // ---- Edit, check and save ----------------------------------------------
+
+  const update = (key: number, patch: Partial<Draft>) =>
+    setDrafts((prev) => (prev ? prev.map((d) => (d.key === key ? { ...d, ...patch } : d)) : prev));
+
+  const changeType = (d: Draft, type: TransactionType) => {
+    const patch: Partial<Draft> = { type };
+    if (type === 'Sale' || type === 'Purchase') {
+      if (!isStock(d)) {
+        patch.quantity = d.amount ? '1' : '';
+        patch.unitPrice = d.amount;
+      }
+      if (type === 'Sale' && d.productId === NEW_PRODUCT) patch.productId = '';
+    } else {
+      if (isStock(d)) patch.amount = draftTotal(d) ? String(draftTotal(d)) : '';
+      const options = categoryOptions(type);
+      patch.category = options.includes(d.category) ? d.category : matchCategory(type, d.category || d.description);
+    }
+    update(d.key, patch);
+  };
+
+  const chooseProduct = (d: Draft, productId: string) => {
+    const p = productById.get(productId);
+    const patch: Partial<Draft> = { productId };
+    if (p && !num(d.unitPrice)) {
+      const price = d.type === 'Sale' ? p.sellingPrice : p.avgUnitCost;
+      if (price > 0) patch.unitPrice = String(price);
+    }
+    if (productId === NEW_PRODUCT && !d.newProductName) patch.newProductName = titleCase(d.aiProductName);
+    update(d.key, patch);
+  };
+
+  const included = (drafts ?? []).filter((d) => d.include);
+
+  // Stock asked for across all included sale entries, per product.
+  const saleQty = new Map<string, number>();
+  for (const d of included) {
+    if (d.type === 'Sale' && productById.has(d.productId)) {
+      saleQty.set(d.productId, (saleQty.get(d.productId) ?? 0) + num(d.quantity));
+    }
+  }
+
+  const problemOf = (d: Draft): string | null => {
+    if (isStock(d)) {
+      if (!d.productId) return d.type === 'Sale' ? 'Pick the product you sold' : 'Pick or add the product you bought';
+      if (d.productId === NEW_PRODUCT && !d.newProductName.trim()) return 'Enter the new product’s name';
+      if (num(d.quantity) <= 0) return 'Enter the quantity';
+      if (num(d.unitPrice) <= 0) return d.type === 'Sale' ? 'Enter the selling price' : 'Enter the cost per unit';
+      const p = productById.get(d.productId);
+      if (d.type === 'Sale' && p && (saleQty.get(p.id) ?? 0) > p.currentQty) {
+        return `Only ${fmtQty(p.currentQty)} ${p.unit} of ${p.name} in stock`;
+      }
+      return null;
+    }
+    if (num(d.amount) <= 0) return 'Enter the amount';
+    if (!d.category) return 'Pick a category';
+    return null;
+  };
+
+  const problems = included.filter((d) => problemOf(d));
+  const grandTotal = included.reduce((s, d) => s + draftTotal(d), 0);
+
+  const labelOf = (d: Draft) => {
+    if (isStock(d)) {
+      const name = d.productId === NEW_PRODUCT ? d.newProductName : productById.get(d.productId)?.name ?? 'Product';
+      return `${d.type} ${name}`;
+    }
+    return `${d.type} ${d.category}`;
+  };
+
+  const handleSave = async () => {
+    if (!drafts || included.length === 0) return;
+    if (problems.length > 0) {
+      showToast('Fix the entries marked in red first');
       return;
     }
-
-    const targetWs = state.workspaces.find((w) => w.id === targetWorkspaceId) || activeWorkspace;
-    const dateISO = resolveDateISO(dateLabel);
-
-    addTransaction({
-      workspaceId: targetWs.id,
-      type: txType,
-      amount: numericAmount,
-      // Map the AI's wording ("Electricity & utilities") to a real backend category.
-      category: matchCategory(txType, category.trim() || 'Other'),
-      description: description.trim() || submittedSentence,
-      dateISO,
-      dateLabel: dateLabel.trim() || 'Today',
-      memberName: state.user.name,
-      scope: targetWs.mode === 'business' ? 'Shop register' : 'Shared household',
-      paymentMethod,
-      monthKey: monthKeyOf(dateISO),
+    const batch: { draft: Draft; entry: AiSaveEntry }[] = included.map((d) => {
+      const description = d.description.trim() || submittedSentence;
+      if (isStock(d)) {
+        return {
+          draft: d,
+          entry: {
+            kind: 'stock',
+            label: labelOf(d),
+            stockKind: d.type === 'Sale' ? 'sale' : 'purchase',
+            productId: d.productId === NEW_PRODUCT ? undefined : d.productId,
+            newProduct:
+              d.productId === NEW_PRODUCT ? { name: titleCase(d.newProductName), unit: d.newProductUnit } : undefined,
+            quantity: num(d.quantity),
+            unitPrice: num(d.unitPrice),
+            paymentMethod: d.paymentMethod,
+            partyName: d.partyName,
+            description,
+            dateISO: d.date,
+          },
+        };
+      }
+      return {
+        draft: d,
+        entry: {
+          kind: 'tx',
+          label: labelOf(d),
+          tx: {
+            workspaceId: activeWorkspace.id,
+            type: d.type,
+            amount: num(d.amount),
+            category: d.category,
+            description,
+            dateISO: d.date,
+            dateLabel: longDayLabel(d.date),
+            memberName: state.user.name,
+            scope: isShop ? 'Shop register' : d.scope,
+            paymentMethod: isShop ? d.paymentMethod : 'Cash',
+            monthKey: monthKeyOf(d.date),
+          },
+        },
+      };
     });
 
-    if (targetWs.id !== activeWorkspace.id) {
-      switchWorkspace(targetWs.id);
-    } else {
+    setIsSaving(true);
+    const result = await saveAiEntries(batch.map((b) => b.entry));
+    setIsSaving(false);
+
+    if (result.failed.length === 0) {
+      showToast(`Saved ${result.saved} ${result.saved === 1 ? 'entry' : 'entries'}`);
+      setDrafts(null);
+      setSentence('');
       setActiveView('dashboard');
+      return;
     }
+    // Keep only what failed (plus anything left unticked) so it can be fixed.
+    const failedKeys = new Set(result.failed.map((i) => batch[i].draft.key));
+    setDrafts((prev) => (prev ? prev.filter((d) => !d.include || failedKeys.has(d.key)) : prev));
+    setSaveErrors(result.errors);
+    if (result.saved > 0) showToast(`Saved ${result.saved}, ${result.failed.length} could not be saved`);
+  };
+
+  // ---- Rendering -----------------------------------------------------------
+
+  const typeOptions: TransactionType[] = isShop ? ['Sale', 'Purchase', 'Expense'] : ['Expense', 'Income'];
+
+  const renderDraft = (d: Draft, idx: number) => {
+    const problem = d.include ? problemOf(d) : null;
+    const product = productById.get(d.productId);
+    const total = draftTotal(d);
+    const typeColor =
+      d.type === 'Income' || d.type === 'Sale'
+        ? 'bg-success-container text-on-success-container'
+        : d.type === 'Purchase'
+        ? 'bg-warning-container text-on-warning-container'
+        : 'bg-light-error-container text-light-on-error-container';
+    return (
+      <li
+        key={d.key}
+        className={`rounded-md border p-gutter-md flex flex-col gap-gutter-sm transition-opacity ${
+          problem ? 'border-light-error/60' : 'border-light-outline-variant/60 dark:border-dark-outline-variant'
+        } ${d.include ? '' : 'opacity-55'} bg-light-surface-container-lowest/80 dark:bg-dark-surface-container/80`}
+      >
+        <div className="flex items-center justify-between gap-gutter-sm">
+          <label className="flex items-center gap-gutter-sm cursor-pointer">
+            <input
+              type="checkbox"
+              checked={d.include}
+              onChange={(e) => update(d.key, { include: e.target.checked })}
+              aria-label={`Include entry ${idx + 1}`}
+              className="w-5 h-5 accent-light-primary"
+            />
+            <span className={`px-gutter-sm py-0.5 rounded-full font-label text-label-md ${typeColor}`}>
+              <select
+                value={d.type}
+                onChange={(e) => changeType(d, e.target.value as TransactionType)}
+                aria-label={`Type of entry ${idx + 1}`}
+                className="bg-transparent border-0 p-0 pr-1 font-label text-label-md focus:outline-none cursor-pointer"
+              >
+                {typeOptions.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </span>
+            {d.confidence !== 'High' && (
+              <span className="font-label text-label-sm text-on-warning-container bg-warning-container/70 px-gutter-xs rounded">
+                Check this
+              </span>
+            )}
+          </label>
+          <span className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
+            {formatRs(total)}
+          </span>
+        </div>
+
+        {d.otherMode && (
+          <p className="font-label text-label-sm text-on-warning-container bg-warning-container/50 rounded px-gutter-sm py-1">
+            This looks like a {isShop ? 'household' : 'shop'} entry. Switch to your {isShop ? 'Home' : 'Shop'} workspace to
+            save it there, or tick it to save it here.
+          </p>
+        )}
+
+        {isStock(d) ? (
+          <div className="grid grid-cols-6 gap-gutter-sm">
+            <label className="col-span-6 flex flex-col gap-1">
+              <span className={labelClass}>Product</span>
+              <select value={d.productId} onChange={(e) => chooseProduct(d, e.target.value)} className={inputClass}>
+                <option value="">Select a product…</option>
+                {products.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({fmtQty(p.currentQty)} {p.unit} in stock)
+                  </option>
+                ))}
+                {d.type === 'Purchase' && (
+                  <option value={NEW_PRODUCT}>
+                    + New product{d.newProductName ? `: ${d.newProductName}` : '…'}
+                  </option>
+                )}
+              </select>
+              {!d.productId && d.aiProductName && (
+                <span className="font-label text-label-sm text-light-on-surface-variant">
+                  The AI heard “{d.aiProductName}”, which is not in your products.
+                </span>
+              )}
+            </label>
+            {d.productId === NEW_PRODUCT && (
+              <>
+                <label className="col-span-4 flex flex-col gap-1">
+                  <span className={labelClass}>New product name</span>
+                  <input
+                    type="text"
+                    value={d.newProductName}
+                    onChange={(e) => update(d.key, { newProductName: e.target.value })}
+                    className={inputClass}
+                  />
+                </label>
+                <label className="col-span-2 flex flex-col gap-1">
+                  <span className={labelClass}>Unit</span>
+                  <select
+                    value={d.newProductUnit}
+                    onChange={(e) => update(d.key, { newProductUnit: e.target.value })}
+                    className={inputClass}
+                  >
+                    {UNITS.map((u) => (
+                      <option key={u} value={u}>
+                        {u}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            )}
+            <label className="col-span-3 flex flex-col gap-1">
+              <span className={labelClass}>
+                Quantity{product ? ` (${product.unit})` : d.productId === NEW_PRODUCT ? ` (${d.newProductUnit})` : ''}
+              </span>
+              <input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="any"
+                value={d.quantity}
+                onChange={(e) => update(d.key, { quantity: e.target.value })}
+                className={`${inputClass} tabular-nums`}
+              />
+            </label>
+            <label className="col-span-3 flex flex-col gap-1">
+              <span className={labelClass}>{d.type === 'Sale' ? 'Selling price' : 'Cost'} per unit (Rs.)</span>
+              <input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="any"
+                value={d.unitPrice}
+                onChange={(e) => update(d.key, { unitPrice: e.target.value })}
+                className={`${inputClass} tabular-nums`}
+              />
+            </label>
+            <label className="col-span-3 flex flex-col gap-1">
+              <span className={labelClass}>{d.type === 'Sale' ? 'Customer' : 'Supplier'} (optional)</span>
+              <input
+                type="text"
+                value={d.partyName}
+                onChange={(e) => update(d.key, { partyName: e.target.value })}
+                className={inputClass}
+              />
+            </label>
+            <label className="col-span-3 flex flex-col gap-1">
+              <span className={labelClass}>Paid with</span>
+              <select
+                value={d.paymentMethod}
+                onChange={(e) => update(d.key, { paymentMethod: e.target.value as PaymentMethod })}
+                className={inputClass}
+              >
+                <option value="Cash">Cash</option>
+                <option value="Bank / Card">Bank / Card</option>
+                <option value="JazzCash">JazzCash</option>
+              </select>
+            </label>
+          </div>
+        ) : (
+          <div className="grid grid-cols-6 gap-gutter-sm">
+            <label className="col-span-3 flex flex-col gap-1">
+              <span className={labelClass}>Amount (Rs.)</span>
+              <input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="any"
+                value={d.amount}
+                onChange={(e) => update(d.key, { amount: e.target.value })}
+                className={`${inputClass} tabular-nums`}
+              />
+            </label>
+            <label className="col-span-3 flex flex-col gap-1">
+              <span className={labelClass}>Category</span>
+              <select
+                value={d.category}
+                onChange={(e) => update(d.key, { category: e.target.value })}
+                className={inputClass}
+              >
+                {categoryOptions(d.type).map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {isShop ? (
+              <label className="col-span-3 flex flex-col gap-1">
+                <span className={labelClass}>Paid with</span>
+                <select
+                  value={d.paymentMethod}
+                  onChange={(e) => update(d.key, { paymentMethod: e.target.value as PaymentMethod })}
+                  className={inputClass}
+                >
+                  <option value="Cash">Cash</option>
+                  <option value="Bank / Card">Bank / Card</option>
+                  <option value="JazzCash">JazzCash</option>
+                </select>
+              </label>
+            ) : (
+              <label className="col-span-3 flex flex-col gap-1">
+                <span className={labelClass}>Visible to</span>
+                <select
+                  value={d.scope}
+                  onChange={(e) => update(d.key, { scope: e.target.value as TransactionScope })}
+                  className={inputClass}
+                >
+                  <option value="Shared household">Whole household</option>
+                  <option value="Personal only">Only me</option>
+                </select>
+              </label>
+            )}
+            <label className="col-span-3 flex flex-col gap-1">
+              <span className={labelClass}>Date</span>
+              <input
+                type="date"
+                value={d.date}
+                max={todayISO()}
+                onChange={(e) => update(d.key, { date: e.target.value || todayISO() })}
+                className={inputClass}
+              />
+            </label>
+          </div>
+        )}
+
+        <div className="grid grid-cols-6 gap-gutter-sm">
+          <label className={`${isStock(d) ? 'col-span-4' : 'col-span-6'} flex flex-col gap-1`}>
+            <span className={labelClass}>Description</span>
+            <input
+              type="text"
+              value={d.description}
+              onChange={(e) => update(d.key, { description: e.target.value })}
+              className={inputClass}
+            />
+          </label>
+          {isStock(d) && (
+            <label className="col-span-2 flex flex-col gap-1">
+              <span className={labelClass}>Date</span>
+              <input
+                type="date"
+                value={d.date}
+                max={todayISO()}
+                onChange={(e) => update(d.key, { date: e.target.value || todayISO() })}
+                className={inputClass}
+              />
+            </label>
+          )}
+        </div>
+
+        {problem && (
+          <p className="font-label text-label-md text-light-error dark:text-dark-error flex items-center gap-1">
+            <Icon name="error_outline" className="text-[16px]" />
+            {problem}
+          </p>
+        )}
+      </li>
+    );
   };
 
   return (
@@ -199,130 +668,87 @@ export const AiAssistantView: React.FC = () => {
             <Icon name="arrow_back" className="text-[22px]" />
           </button>
           <div>
-            <h1 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-              AI entry assistant
-            </h1>
+            <h1 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">AI entry assistant</h1>
             <p className="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Type or speak naturally
+              {activeWorkspace.name}
             </p>
           </div>
         </div>
-
         <span className="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container">
           <Icon name="auto_awesome" className="text-[16px]" />
           <span className="font-label text-label-md">Smart</span>
         </span>
       </header>
 
-      {/* Main Content */}
       <div className="px-page-margin-mobile lg:px-0 pt-gutter-lg lg:pt-0 grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
-        {/* Left 6 Columns: Prompt Input & Example Sentences */}
-        <section className="lg:col-span-6 flex flex-col gap-gutter-lg">
-          {/* Desktop Prompt Card */}
+        {/* Left: what happened */}
+        <section className="lg:col-span-5 flex flex-col gap-gutter-lg">
           <article className="hidden lg:flex bg-light-surface-container-lowest/75 dark:bg-dark-surface-container/80 backdrop-blur-md border border-light-outline-variant/60 dark:border-dark-outline-variant rounded-md p-gutter-xl shadow-sm flex-col gap-gutter-md">
             <header>
               <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-                Describe your transaction
+                What happened?
               </h2>
               <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                HisabSaathi extracts the amount, category, date, and workspace for your review.
+                Type or say it in English or Roman Urdu. Several things in one sentence become separate entries for{' '}
+                {activeWorkspace.name}.
               </p>
             </header>
-
-            <div className="flex flex-col gap-gutter-sm">
-              <textarea
-                rows={3}
-                aria-label="Transaction description sentence"
-                value={sentence}
-                onChange={(e) => setSentence(e.target.value)}
-                placeholder="e.g. Aaj 1200 ki bijli ka bill pay kiya."
-                className="w-full rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md font-body text-body-lg text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
-              />
-              <div className="flex items-center justify-between gap-gutter-sm">
-                <button
-                  type="button"
-                  onClick={handleVoiceInput}
-                  className={`inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md py-gutter-sm rounded transition-colors ${
-                    isListening
-                      ? 'bg-light-error text-light-on-error'
-                      : 'bg-light-secondary-container text-light-on-secondary-container hover:bg-light-surface-variant'
-                  }`}
-                >
-                  <Icon name={isListening ? 'graphic_eq' : 'mic'} className="text-[18px]" />
-                  <span className="font-label text-label-lg">
-                    {isListening ? 'Listening...' : 'Voice input'}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  disabled={isExtracting}
-                  onClick={() => runExtraction(sentence)}
-                  className="inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-lg py-gutter-sm rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container disabled:opacity-60 transition-colors"
-                >
-                  <Icon name="auto_awesome" className="text-[18px]" />
-                  <span className="font-label text-label-lg">
-                    {isExtracting ? 'Extracting...' : 'Extract details'}
-                  </span>
-                </button>
-              </div>
+            <textarea
+              rows={3}
+              aria-label="What happened"
+              value={sentence}
+              onChange={(e) => setSentence(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  runExtraction(sentence);
+                }
+              }}
+              placeholder={`e.g. ${examples[0]}`}
+              className="w-full rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md font-body text-body-lg text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
+            />
+            <div className="flex items-center justify-between gap-gutter-sm">
+              <button
+                type="button"
+                onClick={handleVoiceInput}
+                className={`inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md py-gutter-sm rounded transition-colors ${
+                  isListening
+                    ? 'bg-light-error text-light-on-error'
+                    : 'bg-light-secondary-container text-light-on-secondary-container hover:bg-light-surface-variant'
+                }`}
+              >
+                <Icon name={isListening ? 'graphic_eq' : 'mic'} className="text-[18px]" />
+                <span className="font-label text-label-lg">{isListening ? 'Listening…' : 'Voice input'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={isExtracting}
+                onClick={() => runExtraction(sentence)}
+                className="inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-lg py-gutter-sm rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container disabled:opacity-60 transition-colors"
+              >
+                <Icon name="auto_awesome" className="text-[18px]" />
+                <span className="font-label text-label-lg">{isExtracting ? 'Reading…' : 'Read entries'}</span>
+              </button>
             </div>
           </article>
 
-          {/* Mobile Prompt Chips + Bubble */}
-          <div className="lg:hidden flex flex-col gap-gutter-md">
-            <div className="flex flex-col gap-gutter-xs">
-              <span className="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Try saying or tapping:
-              </span>
-              <div className="flex flex-wrap gap-gutter-xs">
-                {EXAMPLE_PROMPTS.slice(0, 3).map((ex) => (
-                  <button
-                    key={ex.text}
-                    type="button"
-                    onClick={() => {
-                      setSentence(ex.text);
-                      runExtraction(ex.text);
-                    }}
-                    className="px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest/75 dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant font-body text-body-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low text-left"
-                  >
-                    &ldquo;{ex.text}&rdquo;
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex justify-end">
-              <div className="max-w-[85%] rounded-md rounded-tr-sm bg-light-primary text-light-on-primary px-gutter-lg py-gutter-md">
-                <p className="font-body text-body-lg">&ldquo;{submittedSentence}&rdquo;</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Desktop Example Sentences */}
-          <article className="hidden lg:flex bg-light-surface-container-lowest/75 dark:bg-dark-surface-container/80 backdrop-blur-md border border-light-outline-variant/60 dark:border-dark-outline-variant rounded-md p-gutter-lg shadow-sm flex-col gap-gutter-md">
-            <h3 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
-              Example sentences
-            </h3>
-            <div className="flex flex-col gap-gutter-sm">
-              {EXAMPLE_PROMPTS.map((ex) => (
-                <button
-                  key={ex.text}
-                  type="button"
-                  onClick={() => {
-                    setSentence(ex.text);
-                    runExtraction(ex.text);
-                  }}
-                  className="w-full text-left p-gutter-md rounded bg-light-surface-container-low dark:bg-dark-surface-container-high hover:bg-light-surface-container dark:hover:bg-dark-surface-variant flex items-center justify-between gap-gutter-sm transition-colors"
-                >
-                  <span className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
-                    &ldquo;{ex.text}&rdquo;
-                  </span>
-                  <span className="font-label text-label-sm text-light-primary dark:text-dark-primary shrink-0">
-                    {ex.modeLabel}
-                  </span>
-                </button>
-              ))}
-            </div>
+          {/* Examples */}
+          <article className="bg-light-surface-container-lowest/75 dark:bg-dark-surface-container/80 backdrop-blur-md border border-light-outline-variant/60 dark:border-dark-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-sm">
+            <h3 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Try an example</h3>
+            {examples.map((ex) => (
+              <button
+                key={ex}
+                type="button"
+                disabled={isExtracting}
+                onClick={() => {
+                  setSentence(ex);
+                  runExtraction(ex);
+                }}
+                className="w-full text-left p-gutter-md rounded bg-light-surface-container-low dark:bg-dark-surface-container-high hover:bg-light-surface-container dark:hover:bg-dark-surface-variant transition-colors font-body text-body-md text-light-on-surface dark:text-dark-on-surface disabled:opacity-60"
+              >
+                &ldquo;{ex}&rdquo;
+              </button>
+            ))}
           </article>
 
           {errorMessage && (
@@ -331,153 +757,91 @@ export const AiAssistantView: React.FC = () => {
               className="rounded-md bg-light-error-container text-light-on-error-container px-gutter-lg py-gutter-md flex items-start gap-gutter-sm"
             >
               <Icon name="error_outline" className="text-[20px] shrink-0 mt-0.5" />
-              <div className="flex-1">
-                <p className="font-label text-label-lg">Could not extract automatically</p>
-                <p className="font-body text-body-md">{errorMessage}</p>
-              </div>
+              <p className="font-body text-body-md">{errorMessage}</p>
             </div>
           )}
         </section>
 
-        {/* Right 6 Columns: Editable Extraction Confirmation Card */}
-        <section className="lg:col-span-6">
-          <article className="bg-light-surface-container-lowest/75 dark:bg-dark-surface-container/80 backdrop-blur-md border border-light-outline-variant/60 dark:border-dark-outline-variant rounded-md p-gutter-lg lg:p-gutter-xl shadow-sm flex flex-col gap-gutter-lg">
-            <header className="flex items-start justify-between gap-gutter-md pb-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant">
-              <div>
-                <p className="font-label text-label-md text-light-primary dark:text-dark-primary">
-                  AI extraction review
-                </p>
+        {/* Right: check before saving */}
+        <section className="lg:col-span-7">
+          <article className="bg-light-surface-container-lowest/75 dark:bg-dark-surface-container/80 backdrop-blur-md border border-light-outline-variant/60 dark:border-dark-outline-variant rounded-md p-gutter-lg lg:p-gutter-xl shadow-sm flex flex-col gap-gutter-md">
+            <header className="flex items-start justify-between gap-gutter-md pb-gutter-sm border-b border-light-outline-variant dark:border-dark-outline-variant">
+              <div className="min-w-0">
+                <p className="font-label text-label-md text-light-primary dark:text-dark-primary">Check before saving</p>
                 <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
-                  Confirm transaction
+                  {isExtracting
+                    ? 'Reading…'
+                    : drafts && drafts.length > 0
+                    ? `${drafts.length} ${drafts.length === 1 ? 'entry' : 'entries'} found`
+                    : 'Your entries'}
                 </h2>
+                {submittedSentence && (
+                  <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                    From: &ldquo;{submittedSentence}&rdquo;
+                  </p>
+                )}
               </div>
-              <span className="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container shrink-0">
-                <Icon name="verified" className="text-[16px]" />
-                <span className="font-label text-label-md">
-                  {isExtracting ? 'Analyzing...' : `${confidence} confidence`}
-                </span>
-              </span>
+              <Icon name="fact_check" className="text-[28px] text-light-primary dark:text-dark-primary shrink-0" />
             </header>
 
-            <div className="grid grid-cols-2 gap-gutter-md">
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                  Amount (PKR)
-                </span>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  className="min-h-[44px] w-full rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm font-title text-title-lg text-light-on-surface dark:text-dark-on-surface tabular-nums focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
-                />
-              </label>
+            {isExtracting ? (
+              <div className="py-gutter-xl flex flex-col items-center gap-gutter-sm text-light-on-surface-variant">
+                <Icon name="hourglass_top" className="text-[28px] animate-pulse" />
+                <p className="font-body text-body-md">The AI is reading your sentence…</p>
+              </div>
+            ) : drafts === null ? (
+              <p className="py-gutter-lg font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Type what happened and press <strong>Read entries</strong>. Each thing you mention shows up here as a
+                separate entry. Nothing is saved until you press Save.
+              </p>
+            ) : drafts.length === 0 ? (
+              <p className="py-gutter-lg font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                The AI found no money entry in that sentence. Try mentioning an amount, e.g. &ldquo;{examples[0]}&rdquo;.
+              </p>
+            ) : (
+              <>
+                <ul className="flex flex-col gap-gutter-md">{drafts.map(renderDraft)}</ul>
 
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                  Transaction type
-                </span>
-                <select
-                  value={txType}
-                  onChange={(e) => setTxType(e.target.value as TransactionType)}
-                  className="min-h-[44px] w-full rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
-                >
-                  <option value="Expense">Expense</option>
-                  <option value="Income">Income</option>
-                  <option value="Sale">Sale</option>
-                  <option value="Purchase">Purchase</option>
-                </select>
-              </label>
+                {saveErrors.length > 0 && (
+                  <div role="alert" className="rounded bg-light-error-container text-light-on-error-container p-gutter-md">
+                    <p className="font-label text-label-lg">These could not be saved:</p>
+                    <ul className="list-disc pl-5 font-body text-body-md">
+                      {saveErrors.map((m) => (
+                        <li key={m}>{m}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
 
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                  Category
-                </span>
-                <input
-                  type="text"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="min-h-[44px] w-full rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
-                />
-              </label>
-
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                  Date
-                </span>
-                <input
-                  type="text"
-                  value={dateLabel}
-                  onChange={(e) => setDateLabel(e.target.value)}
-                  className="min-h-[44px] w-full rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
-                />
-              </label>
-
-              <label className="col-span-2 flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                  Description
-                </span>
-                <input
-                  type="text"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="min-h-[44px] w-full rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
-                />
-              </label>
-
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                  Payment method
-                </span>
-                <select
-                  value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                  className="min-h-[44px] w-full rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
-                >
-                  <option value="Cash">Cash</option>
-                  <option value="Bank / Card">Bank / Card</option>
-                  <option value="JazzCash">JazzCash</option>
-                </select>
-              </label>
-
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                  Target workspace
-                </span>
-                <select
-                  value={targetWorkspaceId}
-                  onChange={(e) => setTargetWorkspaceId(e.target.value)}
-                  className="min-h-[44px] w-full rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
-                >
-                  {state.workspaces.map((ws) => (
-                    <option key={ws.id} value={ws.id}>
-                      {ws.name} ({ws.mode === 'business' ? 'Business Mode' : 'Home Mode'})
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-
-            <footer className="flex items-center justify-end gap-gutter-md pt-gutter-md border-t border-light-outline-variant dark:border-dark-outline-variant">
-              <button
-                type="button"
-                onClick={() => setActiveView('dashboard')}
-                className="inline-flex items-center justify-center min-h-[44px] px-gutter-lg py-gutter-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high"
-              >
-                <span className="font-label text-label-lg">Discard</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmSave}
-                className="inline-flex items-center justify-center gap-gutter-sm min-h-[44px] px-gutter-xl py-gutter-sm rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors"
-              >
-                <Icon name="check_circle" className="text-[18px]" />
-                <span className="font-label text-label-lg">
-                  Confirm &amp; save {formatRs(numericAmount)}
-                </span>
-              </button>
-            </footer>
+                <footer className="flex flex-wrap items-center justify-end gap-gutter-md pt-gutter-md border-t border-light-outline-variant dark:border-dark-outline-variant">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrafts(null);
+                      setSaveErrors([]);
+                    }}
+                    className="inline-flex items-center justify-center min-h-[44px] px-gutter-lg py-gutter-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high"
+                  >
+                    <span className="font-label text-label-lg">Discard</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSave}
+                    disabled={isSaving || included.length === 0}
+                    className="inline-flex items-center justify-center gap-gutter-sm min-h-[44px] px-gutter-xl py-gutter-sm rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors disabled:opacity-60"
+                  >
+                    <Icon name="check_circle" className="text-[18px]" />
+                    <span className="font-label text-label-lg">
+                      {isSaving
+                        ? 'Saving…'
+                        : included.length === 0
+                        ? 'Nothing ticked'
+                        : `Save ${included.length} ${included.length === 1 ? 'entry' : 'entries'} · ${formatRs(grandTotal)}`}
+                    </span>
+                  </button>
+                </footer>
+              </>
+            )}
           </article>
         </section>
       </div>
@@ -494,18 +858,16 @@ export const AiAssistantView: React.FC = () => {
               runExtraction(sentence);
             }
           }}
-          placeholder="Type e.g. 'Bought 3 bags of rice for Rs. 5,400'"
-          aria-label="Enter transaction sentence"
+          placeholder={`e.g. ${examples[0]}`}
+          aria-label="What happened"
           className="min-h-[44px] flex-1 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg py-gutter-xs font-body text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
         />
         <button
           type="button"
           onClick={handleVoiceInput}
-          aria-label="Dictate with microphone"
+          aria-label="Speak instead of typing"
           className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${
-            isListening
-              ? 'bg-light-error text-light-on-error'
-              : 'bg-light-secondary-container text-light-on-secondary-container'
+            isListening ? 'bg-light-error text-light-on-error' : 'bg-light-secondary-container text-light-on-secondary-container'
           }`}
         >
           <Icon name={isListening ? 'graphic_eq' : 'mic'} className="text-[20px]" />
@@ -514,7 +876,7 @@ export const AiAssistantView: React.FC = () => {
           type="button"
           disabled={isExtracting}
           onClick={() => runExtraction(sentence)}
-          aria-label="Extract transaction"
+          aria-label="Read entries"
           className="w-11 h-11 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center shrink-0 hover:bg-light-primary-container disabled:opacity-60"
         >
           <Icon name={isExtracting ? 'hourglass_top' : 'arrow_upward'} className="text-[20px]" />

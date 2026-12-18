@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import type {
+  AiSaveEntry,
   AppState,
   AppView,
   BusinessSummary,
@@ -69,6 +70,8 @@ interface AppContextValue {
   updateProduct: (productId: string, input: backend.ProductInput) => Promise<boolean>;
   /** Record a product sale or stock purchase; resolves true when saved. */
   recordStockEntry: (kind: 'sale' | 'purchase', entry: Omit<backend.StockEntry, 'workspaceId'>) => Promise<boolean>;
+  /** Save the entries confirmed on the AI review screen; reloads once at the end. */
+  saveAiEntries: (entries: AiSaveEntry[]) => Promise<{ saved: number; errors: string[]; failed: number[] }>;
   /** Backend-calculated shop totals (incl. real profit) for the active shop. */
   getBusinessSummary: (from: string, to: string) => Promise<BusinessSummary | null>;
   /** Map free text (e.g. an AI suggestion) to the closest backend category name. */
@@ -135,7 +138,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [products, setProducts] = useState<Product[]>([]);
   const [dataVersion, setDataVersion] = useState(0);
   const [toast, setToast] = useState<ToastState>({ message: '', visible: false });
-  const [aiDraftSentence, setAiDraftSentence] = useState('Aaj 1200 ki bijli ka bill pay kiya.');
+  // A sentence handed to the AI screen to read straight away ('' = none).
+  const [aiDraftSentence, setAiDraftSentence] = useState('');
   const [addTxInitialType, setAddTxInitialType] = useState<'Expense' | 'Income' | 'Purchase'>('Expense');
   // Ignores results of a load that a newer load has replaced.
   const loadSeq = useRef(0);
@@ -568,6 +572,55 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [activeMeta, activeWorkspace.id, submit]
   );
 
+  const saveAiEntries = useCallback(
+    async (entries: AiSaveEntry[]) => {
+      const errors: string[] = [];
+      const failed: number[] = [];
+      let saved = 0;
+      if (!activeMeta) {
+        return { saved, errors: ['This workspace is still loading. Try again.'], failed: entries.map((_, i) => i) };
+      }
+      // A new product named twice in one batch is created only once.
+      const createdProducts = new Map<string, string>();
+      for (const [index, entry] of entries.entries()) {
+        try {
+          if (entry.kind === 'tx') {
+            await backend.createTransaction(entry.tx, activeWorkspace.mode, activeMeta, categories, userId);
+          } else {
+            let productId = entry.productId;
+            if (!productId && entry.newProduct) {
+              const key = entry.newProduct.name.trim().toLowerCase();
+              productId =
+                createdProducts.get(key) ??
+                (await backend.createProduct(activeWorkspace.id, { name: entry.newProduct.name, unit: entry.newProduct.unit }));
+              createdProducts.set(key, productId);
+            }
+            if (!productId) throw new Error('Pick a product');
+            await backend.recordStockEntry(
+              entry.stockKind,
+              {
+                workspaceId: activeWorkspace.id,
+                lines: [{ productId, quantity: entry.quantity, unitPrice: entry.unitPrice }],
+                paymentMethod: entry.paymentMethod,
+                partyName: entry.partyName,
+                description: entry.description,
+                dateISO: entry.dateISO,
+              },
+              activeMeta
+            );
+          }
+          saved += 1;
+        } catch (err) {
+          errors.push(`${entry.label}: ${errorMessage(err)}`);
+          failed.push(index);
+        }
+      }
+      await loadActiveData();
+      return { saved, errors, failed };
+    },
+    [activeMeta, activeWorkspace.id, activeWorkspace.mode, categories, userId, loadActiveData]
+  );
+
   const getBusinessSummary = useCallback(
     async (from: string, to: string) => {
       if (activeWorkspace.mode !== 'business' || !activeWorkspace.id) return null;
@@ -633,6 +686,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     addProduct,
     updateProduct,
     recordStockEntry,
+    saveAiEntries,
     getBusinessSummary,
     matchCategory,
     aiDraftSentence,

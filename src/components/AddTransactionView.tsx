@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
 import { longDayLabel, monthKeyOf, resolveDateISO, todayISO } from '../lib/dates.ts';
 import type {
-  ExtractedTransaction,
+  AiEntry,
   PaymentMethod,
   TransactionScope,
   TransactionType,
@@ -38,15 +38,15 @@ export const AddTransactionView: React.FC = () => {
     showToast,
     categoryOptions,
     matchCategory,
+    products,
+    setAiDraftSentence,
   } = useApp();
 
   const isBusiness = activeWorkspace.mode === 'business';
   const [txType, setTxType] = useState<'Expense' | 'Income' | 'Purchase'>(
     isBusiness && addTxInitialType === 'Income' ? 'Expense' : addTxInitialType
   );
-  const [sentence, setSentence] = useState(
-    isBusiness ? 'Haji traders se 3500 ka stock cash khareeda' : 'Kal 2500 ki grocery li'
-  );
+  const [sentence, setSentence] = useState('');
   const [extractStatus, setExtractStatus] = useState<string | null>(null);
   const [extractError, setExtractError] = useState<string | null>(null);
   const [isExtracting, setIsExtracting] = useState(false);
@@ -90,9 +90,13 @@ export const AddTransactionView: React.FC = () => {
 
   const handleQuickExtract = async (inputText: string) => {
     const clean = inputText.trim();
-    if (!clean) return;
+    if (!clean) {
+      setExtractError('Type what happened first, e.g. "Kal 500 ki sabzi li".');
+      return;
+    }
     setIsExtracting(true);
     setExtractError(null);
+    setExtractStatus(null);
 
     try {
       const res = await fetch('/api/ai/extract-transaction', {
@@ -101,27 +105,44 @@ export const AddTransactionView: React.FC = () => {
         body: JSON.stringify({
           sentence: clean,
           activeMode: activeWorkspace.mode,
-          currentDate: longDayLabel(todayISO()),
+          today: todayISO(),
+          categories: isBusiness
+            ? { expense: categoryOptions('Expense') }
+            : { expense: categoryOptions('Expense'), income: categoryOptions('Income') },
+          products: isBusiness ? products.map((p) => ({ name: p.name, unit: p.unit })) : [],
         }),
       });
-      const data = (await res.json()) as { extracted?: ExtractedTransaction; error?: string };
-      if (!res.ok || !data.extracted) {
-        throw new Error(data.error || 'Could not extract sentence.');
+      const data = (await res.json()) as { items?: AiEntry[]; error?: string };
+      if (!res.ok || !Array.isArray(data.items)) {
+        throw new Error(data.error || 'The AI could not read that. Please try again.');
+      }
+      const items = data.items;
+      if (items.length === 0) {
+        setExtractError('No amount found in that sentence. Try e.g. "Kal 500 ki sabzi li".');
+        return;
+      }
+      // Several entries, or a shop sale/purchase (needs products): use the review screen.
+      if (items.length > 1 || items[0].type === 'Sale' || items[0].type === 'Purchase') {
+        setAiDraftSentence(clean);
+        setActiveView('ai-assistant');
+        return;
       }
 
-      const ext = data.extracted;
-      setAmount(String(ext.amount || 0));
-      if (ext.type === 'Income' || ext.type === 'Purchase' || ext.type === 'Expense') {
-        setTxType(ext.type);
-      }
-      if (ext.category) setCategory(matchCategory(ext.type, ext.category));
-      if (ext.dateLabel) setDateLabel(ext.dateLabel);
+      const ext = items[0];
+      const type = ext.type === 'Income' && !isBusiness ? 'Income' : 'Expense';
+      setTxType(type);
+      setAmount(ext.amount > 0 ? String(ext.amount) : '');
+      const options = categoryOptions(type);
+      const cat = options.includes(ext.category) ? ext.category : matchCategory(type, ext.category || ext.description);
+      setCategory(cat);
+      const iso = /^\d{4}-\d{2}-\d{2}$/.test(ext.date) && ext.date <= todayISO() ? ext.date : todayISO();
+      setDateLabel(longDayLabel(iso));
       if (ext.description) setDescription(ext.description);
-      if (ext.paymentMethod) setPaymentMethod(ext.paymentMethod);
+      if (isBusiness && ext.paymentMethod) setPaymentMethod(ext.paymentMethod);
 
-      setExtractStatus(`Extracted: ${formatRs(ext.amount)} · ${ext.category} · ${ext.dateLabel}`);
+      setExtractStatus(`Filled: ${formatRs(ext.amount)} · ${cat} · ${longDayLabel(iso)}`);
     } catch (err) {
-      setExtractError(err instanceof Error ? err.message : 'Extraction failed.');
+      setExtractError(err instanceof Error ? err.message : 'The AI could not read that. Please try again.');
     } finally {
       setIsExtracting(false);
     }
@@ -237,6 +258,13 @@ export const AddTransactionView: React.FC = () => {
               type="text"
               value={sentence}
               onChange={(e) => setSentence(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleQuickExtract(sentence);
+                }
+              }}
+              placeholder={isBusiness ? 'e.g. Aaj 2000 dukaan ka kiraya diya' : 'e.g. Kal 2500 ki grocery li'}
               aria-label="Describe transaction in everyday language"
               className="min-h-[44px] flex-1 rounded bg-light-surface-container-lowest/75 dark:bg-dark-surface border border-light-outline-variant/60 dark:border-dark-outline-variant px-gutter-md py-gutter-xs font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
             />
