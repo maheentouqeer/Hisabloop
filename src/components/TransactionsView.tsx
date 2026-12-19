@@ -94,7 +94,7 @@ export const TransactionsView: React.FC = () => {
   const handleSaveEdit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingTx) return;
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(editingTx.dateISO) || editingTx.dateISO > todayISO()) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(editingTx.dateISO) || editingTx.dateISO > todayISO()) {
       showToast('Choose a valid date that is not in the future', 'error');
       return;
     }
