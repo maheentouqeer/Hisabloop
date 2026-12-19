@@ -151,6 +151,10 @@ export const AddTransactionView: React.FC = () => {
 
     const finalType: TransactionType = txType;
     const dateISO = resolveDateISO(dateLabel);
+    if (dateISO > todayISO()) {
+      showToast('Choose a date that is not in the future', 'error');
+      return;
+    }
 
     addTransaction({
       workspaceId: activeWorkspace.id,
@@ -367,9 +371,10 @@ export const AddTransactionView: React.FC = () => {
               Date
             </span>
             <input
-              type="text"
-              value={dateLabel}
-              onChange={(e) => setDateLabel(e.target.value)}
+              type="date"
+              value={resolveDateISO(dateLabel)}
+              max={todayISO()}
+              onChange={(e) => e.target.value && setDateLabel(longDayLabel(e.target.value))}
               className="min-h-[44px] w-full rounded bg-light-surface-container-lowest/75 dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
             />
           </label>
