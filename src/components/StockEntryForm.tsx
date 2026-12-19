@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
-import { resolveDateISO } from '../lib/dates.ts';
+import { longDayLabel, resolveDateISO, todayISO } from '../lib/dates.ts';
 import type { PaymentMethod, Product } from '../types.ts';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
@@ -39,7 +39,7 @@ export const StockEntryForm: React.FC<{ kind: Kind }> = ({ kind }) => {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash');
   const [partyName, setPartyName] = useState('');
   const [description, setDescription] = useState('');
-  const [dateLabel, setDateLabel] = useState('Today');
+  const [dateLabel, setDateLabel] = useState(longDayLabel(todayISO()));
   const [busy, setBusy] = useState(false);
   // Inline "new product" form (purchases only), opened from a line's dropdown.
   const [newProductFor, setNewProductFor] = useState<number | null>(null);
@@ -117,6 +117,8 @@ export const StockEntryForm: React.FC<{ kind: Kind }> = ({ kind }) => {
       }
     }
     if (grandTotal <= 0) return showToast('The total must be greater than Rs. 0', 'error');
+    const dateISO = resolveDateISO(dateLabel);
+    if (dateISO > todayISO()) return showToast('Choose a date that is not in the future', 'error');
 
     setBusy(true);
     const ok = await recordStockEntry(kind, {
@@ -125,7 +127,7 @@ export const StockEntryForm: React.FC<{ kind: Kind }> = ({ kind }) => {
       partyName,
       description:
         description.trim() || parsed.map((l) => `${l.product!.name} ${formatQty(l.qty)} ${l.product!.unit}`).join(', '),
-      dateISO: resolveDateISO(dateLabel),
+      dateISO,
     });
     setBusy(false);
     if (ok) setActiveView('dashboard');
@@ -309,6 +311,11 @@ export const StockEntryForm: React.FC<{ kind: Kind }> = ({ kind }) => {
                     </span>
                     <span className="text-light-on-surface dark:text-dark-on-surface tabular-nums">{formatRs(l.total)}</span>
                   </div>
+                  {isSale && l.product && l.product.avgUnitCost > 0 && l.price < l.product.avgUnitCost && (
+                    <p className="mt-1 rounded bg-warning-container/70 px-gutter-sm py-gutter-xs font-label text-label-sm text-on-warning-container">
+                      Below cost: selling at {formatRs(l.price)} per {l.product.unit}, while average cost is {formatRs(l.product.avgUnitCost)}. Estimated loss on this line: {formatRs((l.product.avgUnitCost - l.price) * l.qty)}.
+                    </p>
+                  )}
                 </article>
               );
             })}
@@ -339,7 +346,13 @@ export const StockEntryForm: React.FC<{ kind: Kind }> = ({ kind }) => {
             </label>
             <label className="flex flex-col gap-gutter-xs">
               <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Date</span>
-              <input type="text" value={dateLabel} onChange={(e) => setDateLabel(e.target.value)} className={inputClass} />
+              <input
+                type="date"
+                value={resolveDateISO(dateLabel)}
+                max={todayISO()}
+                onChange={(e) => e.target.value && setDateLabel(longDayLabel(e.target.value))}
+                className={inputClass}
+              />
             </label>
           </div>
 
