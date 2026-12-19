@@ -401,7 +401,6 @@ export async function updateTransaction(
     p_category_id: resolveCategoryId(categories, tx.workspaceId, mode, type, tx.category),
     p_occurred_at: occurredAtFor(tx.dateISO),
     p_description: tx.description,
-    p_visibility: tx.scope === 'Personal only' ? 'private' : 'workspace',
   } as never);
 }
 
