@@ -167,7 +167,7 @@ export const SharedGroceryListView: React.FC = () => {
               className="flex-1 inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-gutter-md py-gutter-sm rounded bg-light-secondary-container text-light-on-secondary-container hover:bg-light-surface-variant transition-colors"
             >
               <Icon name="share" className="text-[18px]" />
-              <span className="font-label text-label-lg">Share link</span>
+              <span className="font-label text-label-lg">Copy household invite code</span>
             </button>
             <button
               type="button"
@@ -313,12 +313,14 @@ export const SharedGroceryListView: React.FC = () => {
 
             {pendingItems.length === 0 ? (
               <div className="p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
-                <Icon name="check_circle" className="text-[36px] text-success" />
+                <Icon name={workspaceItems.length === 0 ? 'shopping_basket' : 'check_circle'} className="text-[36px] text-success" />
                 <p className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
-                  All pending items checked off!
+                  {workspaceItems.length === 0 ? 'Your grocery list is empty' : 'All pending items checked off!'}
                 </p>
                 <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  Add new items on the left or record your purchased items below as a household expense.
+                  {workspaceItems.length === 0
+                    ? 'Add your first grocery item to start a shared shopping list.'
+                    : 'Add more items on the left or record your purchased items below as a household expense.'}
                 </p>
               </div>
             ) : (
