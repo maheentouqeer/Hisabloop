@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { MONTH_OPTIONS } from '../lib/dates.ts';
+import { longDayLabel, MONTH_OPTIONS, monthKeyOf, todayISO } from '../lib/dates.ts';
 import { useApp } from '../context/AppContext.tsx';
 import type { PaymentMethod, Transaction, TransactionType } from '../types.ts';
 import { formatRs } from '../utils/format.ts';
@@ -35,6 +35,7 @@ export const TransactionsView: React.FC = () => {
     setActiveView,
     setAddTxInitialType,
     categoryOptions,
+    showToast,
   } = useApp();
 
   const [search, setSearch] = useState('');
@@ -93,10 +94,22 @@ export const TransactionsView: React.FC = () => {
   const handleSaveEdit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingTx) return;
-    updateTransaction(editingTx);
-    setSelectedId(editingTx.id);
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(editingTx.dateISO) || editingTx.dateISO > todayISO()) {
+      showToast('Choose a valid date that is not in the future', 'error');
+      return;
+    }
+    const updated = {
+      ...editingTx,
+      dateLabel: longDayLabel(editingTx.dateISO),
+      monthKey: monthKeyOf(editingTx.dateISO),
+    };
+    updateTransaction(updated);
+    setSelectedId(updated.id);
     setEditingTx(null);
   };
+
+  const hasActiveFilters =
+    search.trim().length > 0 || typeFilter !== 'All' || categoryFilter !== 'All' || memberFilter !== 'All';
 
   const businessFilterTabs: { label: string; value: 'All' | TransactionType }[] = [
     { label: 'All', value: 'All' },
@@ -296,7 +309,33 @@ export const TransactionsView: React.FC = () => {
                   </label>
                 </div>
 
-                {/* Home records are kept per household/personal pot, not per payment method. */}
+                {!isBusiness && (
+                  <div className="grid grid-cols-2 gap-gutter-sm">
+                    <label className="flex flex-col gap-gutter-xs">
+                      <span className="font-label text-label-sm text-light-on-surface-variant">Date</span>
+                      <input
+                        type="date"
+                        value={editingTx.dateISO}
+                        max={todayISO()}
+                        onChange={(e) => setEditingTx({ ...editingTx, dateISO: e.target.value })}
+                        className="min-h-[42px] rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant px-gutter-md font-body text-body-md text-light-on-surface dark:text-dark-on-surface"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-gutter-xs">
+                      <span className="font-label text-label-sm text-light-on-surface-variant">Visibility</span>
+                      <select
+                        value={editingTx.scope === 'Personal only' ? 'Personal only' : 'Shared household'}
+                        onChange={(e) => setEditingTx({ ...editingTx, scope: e.target.value as Transaction['scope'] })}
+                        className="min-h-[42px] rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant px-gutter-md font-body text-body-md text-light-on-surface dark:text-dark-on-surface"
+                      >
+                        <option value="Shared household">Shared household</option>
+                        <option value="Personal only">Personal only</option>
+                      </select>
+                    </label>
+                  </div>
+                )}
+
+                {/* Shop payment method remains editable only for supported business records. */}
                 {isBusiness && (
                 <label className="flex flex-col gap-gutter-xs">
                   <span className="font-label text-label-sm text-light-on-surface-variant">Payment method</span>
@@ -425,7 +464,11 @@ export const TransactionsView: React.FC = () => {
 
           {filteredTx.length === 0 ? (
             <div className="bg-light-surface-container-lowest/75 dark:bg-dark-surface-container/80 border border-light-outline-variant/60 dark:border-dark-outline-variant rounded-md p-gutter-xl text-center font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              No matching records found. Try clearing your filters or search text.
+              {hasActiveFilters
+                ? 'No matching records found. Try clearing your filters or search text.'
+                : isBusiness
+                ? 'No shop records yet. Record your first sale, purchase, or expense.'
+                : `No records for ${activeMonthObj.label} yet. Add an income or expense to get started.`}
             </div>
           ) : isBusiness ? (
             <ul className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant bg-light-surface-container-lowest/75 dark:bg-dark-surface-container/80 backdrop-blur-md border border-light-outline-variant/60 dark:border-dark-outline-variant rounded-md overflow-hidden">
