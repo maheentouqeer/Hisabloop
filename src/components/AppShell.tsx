@@ -23,6 +23,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const {
     state,
     activeWorkspace,
+    products,
     toast,
     setActiveView,
     setSelectedMonth,
@@ -55,7 +56,61 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     [state.closingRecords, activeWorkspace.id]
   );
 
-  const unreadCount = state.notifications.filter((n) => n.unread).length;
+  const attentionNotifications = useMemo(() => {
+    const items: { id: string; title: string; body: string; time: string; unread: boolean; view: AppView }[] = [];
+    if (isBusiness) {
+      const lowStock = products.filter(
+        (p) => p.workspaceId === activeWorkspace.id && p.currentQty <= p.reorderLevel
+      );
+      if (lowStock.length) {
+        items.push({
+          id: 'low-stock',
+          title: 'Low stock needs attention',
+          body: lowStock.length === 1
+            ? `${lowStock[0].name}: ${lowStock[0].currentQty} ${lowStock[0].unit} left`
+            : `${lowStock.length} products are at or below their reorder level.`,
+          time: 'Current stock',
+          unread: true,
+          view: 'products',
+        });
+      }
+      if (!isClosingDoneToday) {
+        items.push({
+          id: 'closing-due',
+          title: 'Daily closing not completed',
+          body: 'Review today’s cash records and complete the closing.',
+          time: 'Today',
+          unread: true,
+          view: 'daily-closing',
+        });
+      }
+    } else {
+      for (const [category, limit] of Object.entries(activeWorkspace.categoryLimits ?? {})) {
+        const spent = state.transactions
+          .filter((tx) =>
+            tx.workspaceId === activeWorkspace.id &&
+            tx.monthKey === state.selectedMonth &&
+            tx.type === 'Expense' &&
+            tx.category === category
+          )
+          .reduce((sum, tx) => sum + tx.amount, 0);
+        if (limit > 0 && spent > limit) {
+          items.push({
+            id: `budget-${category}`,
+            title: `${category} budget exceeded`,
+            body: `Spent Rs. ${spent.toLocaleString('en-US')} against Rs. ${limit.toLocaleString('en-US')} budget.`,
+            time: 'This month',
+            unread: true,
+            view: 'budget',
+          });
+        }
+      }
+    }
+    return items;
+  }, [activeWorkspace.categoryLimits, activeWorkspace.id, isBusiness, isClosingDoneToday, products, state.selectedMonth, state.transactions]);
+
+  const notifications = [...state.notifications, ...attentionNotifications];
+  const unreadCount = notifications.filter((n) => n.unread).length;
   const otherWorkspace = state.workspaces.find((w) => w.mode !== activeWorkspace.mode);
 
   const homeNavItems: { view: AppView; label: string; icon: string; badge?: number }[] = [
@@ -408,12 +463,12 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                       Close
                     </button>
                   </div>
-                  {state.notifications.length === 0 && (
+                  {notifications.length === 0 && (
                     <p className="py-gutter-sm font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
                       No notifications yet.
                     </p>
                   )}
-                  {state.notifications.map((n) => (
+                  {notifications.map((n) => (
                     <button
                       key={n.id}
                       type="button"
@@ -686,15 +741,15 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               </div>
               <button
                 type="button"
-                onClick={() => setActiveView('daily-closing')}
+                onClick={() => setActiveView('products')}
                 className={`flex flex-col items-center justify-center min-h-[48px] ${
-                  state.activeView === 'daily-closing'
+                  state.activeView === 'products'
                     ? 'text-light-primary dark:text-dark-primary'
                     : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
                 }`}
               >
-                <Icon name="lock_clock" filled={state.activeView === 'daily-closing'} className="text-[22px]" />
-                <span className="font-label text-label-sm">Closing</span>
+                <Icon name="inventory_2" filled={state.activeView === 'products'} className="text-[22px]" />
+                <span className="font-label text-label-sm">Stock</span>
               </button>
               <button
                 type="button"
