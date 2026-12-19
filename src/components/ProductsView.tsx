@@ -204,7 +204,7 @@ export const ProductsView: React.FC = () => {
           <p className="sm:col-span-8 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             Stock and cost are not typed here: they come from your purchases and sales.
           </p>
-          <div className="sm:col-span-4 flex gap-gutter-sm justify-end">
+          <div className="sm:col-span-4 sticky bottom-0 z-20 -mx-gutter-lg px-gutter-lg py-gutter-sm bg-light-surface-container-lowest/95 dark:bg-dark-surface-container-low/95 backdrop-blur border-t border-light-outline-variant dark:border-dark-outline-variant flex gap-gutter-sm justify-end">
             <button
               type="button"
               onClick={() => setEditing(null)}
