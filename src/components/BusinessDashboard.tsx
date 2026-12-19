@@ -482,7 +482,13 @@ export const BusinessDashboard: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
-                {recentRecords.map((tx) => {
+                {recentRecords.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="px-gutter-lg py-gutter-xl text-center font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      No shop records yet. Record your first sale, purchase, or expense.
+                    </td>
+                  </tr>
+                ) : recentRecords.map((tx) => {
                   const isSale = tx.type === 'Sale' || tx.type === 'Income';
                   const badgeClass =
                     tx.type === 'Sale'
@@ -527,7 +533,11 @@ export const BusinessDashboard: React.FC = () => {
 
             {/* Mobile List */}
             <ul className="md:hidden divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
-              {recentRecords.map((tx) => {
+              {recentRecords.length === 0 ? (
+                <li className="px-gutter-lg py-gutter-xl text-center font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  No shop records yet. Record your first sale, purchase, or expense.
+                </li>
+              ) : recentRecords.map((tx) => {
                 const isSale = tx.type === 'Sale' || tx.type === 'Income';
                 const badgeClass =
                   tx.type === 'Sale'
