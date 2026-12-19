@@ -2,11 +2,12 @@ import React, { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
-
-const TODAY_ISO = '2026-12-17';
+import { selectOnFocus } from '../lib/selectOnFocus.ts';
+import { shortDayLabel, todayISO } from '../lib/dates.ts';
 
 export const DailyClosingView: React.FC = () => {
-  const { state, activeWorkspace, setActiveView, completeDailyClosing } = useApp();
+  const { state, activeWorkspace, setActiveView, completeDailyClosing, showToast } = useApp();
+  const TODAY_ISO = todayISO();
 
   const cashSummary = useMemo(() => {
     const todayTx = state.transactions.filter(
@@ -28,7 +29,7 @@ export const DailyClosingView: React.FC = () => {
       }
     }
 
-    const openingCash = activeWorkspace.openingCash || 10000;
+    const openingCash = activeWorkspace.openingCash;
     const expectedClosingCash = openingCash + cashSales - cashExpenses - cashPurchases;
 
     return {
@@ -39,7 +40,7 @@ export const DailyClosingView: React.FC = () => {
       nonCashExcluded,
       expectedClosingCash,
     };
-  }, [state.transactions, activeWorkspace.id, activeWorkspace.openingCash]);
+  }, [state.transactions, activeWorkspace.id, activeWorkspace.openingCash, TODAY_ISO]);
 
   const existingTodayClosing = useMemo(
     () =>
@@ -57,11 +58,11 @@ export const DailyClosingView: React.FC = () => {
     [state.closingRecords, activeWorkspace.id]
   );
 
+  // Empty until the shopkeeper counts the drawer (or today's saved count).
   const [actualCashInput, setActualCashInput] = useState(
-    existingTodayClosing
-      ? String(existingTodayClosing.actualClosingCash)
-      : String(Math.max(0, cashSummary.expectedClosingCash - 50))
+    existingTodayClosing ? String(existingTodayClosing.actualClosingCash) : ''
   );
+  const hasCount = actualCashInput.trim() !== '';
 
   const actualCash = Math.max(0, Number(actualCashInput) || 0);
   const difference = actualCash - cashSummary.expectedClosingCash;
@@ -74,6 +75,10 @@ export const DailyClosingView: React.FC = () => {
       : `+Rs. ${difference.toLocaleString('en-US')} over`;
 
   const handleCompleteClosing = () => {
+    if (!hasCount) {
+      showToast('Count the cash in the drawer and enter the amount first', 'error');
+      return;
+    }
     const nowTime = new Date().toLocaleTimeString('en-US', {
       hour: 'numeric',
       minute: '2-digit',
@@ -81,7 +86,7 @@ export const DailyClosingView: React.FC = () => {
     completeDailyClosing({
       workspaceId: activeWorkspace.id,
       dateISO: TODAY_ISO,
-      dateLabel: 'Today, Dec 17',
+      dateLabel: `Today, ${shortDayLabel(TODAY_ISO)}`,
       openingCash: cashSummary.openingCash,
       cashSales: cashSummary.cashSales,
       cashExpenses: cashSummary.cashExpenses,
@@ -113,7 +118,7 @@ export const DailyClosingView: React.FC = () => {
               Daily closing
             </h1>
             <p className="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Dec 17 · {activeWorkspace.shortName}
+              {shortDayLabel(TODAY_ISO)} · {activeWorkspace.shortName}
             </p>
           </div>
         </div>
@@ -153,7 +158,7 @@ export const DailyClosingView: React.FC = () => {
                 Opening cash
               </span>
               <span className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">
-                {formatRs(cashSummary.openingCash)}
+                {formatRs(cashSummary.openingCash, cashSummary.openingCash < 0)}
               </span>
             </div>
             <div className="flex items-center justify-between">
@@ -188,11 +193,11 @@ export const DailyClosingView: React.FC = () => {
                 Expected closing cash
               </p>
               <p className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                {formatRs(cashSummary.nonCashExcluded)} non-cash excluded
+                {formatRs(cashSummary.nonCashExcluded)} non-cash sales not counted
               </p>
             </div>
             <span className="font-headline text-headline-md text-light-primary dark:text-dark-primary tabular-nums">
-              {formatRs(cashSummary.expectedClosingCash)}
+              {formatRs(cashSummary.expectedClosingCash, cashSummary.expectedClosingCash < 0)}
             </span>
           </div>
         </article>
@@ -205,15 +210,18 @@ export const DailyClosingView: React.FC = () => {
             </span>
             <input
               type="number"
+              onFocus={selectOnFocus}
               inputMode="numeric"
               min={0}
               value={actualCashInput}
               onChange={(e) => setActualCashInput(e.target.value)}
+              placeholder="Count the drawer and enter the total"
               className="min-h-[52px] w-full rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
             />
           </label>
 
           {/* Difference / Discrepancy Row */}
+          {hasCount && (
           <div
             className={`p-gutter-md rounded border flex items-center justify-between ${
               difference === 0
@@ -227,6 +235,7 @@ export const DailyClosingView: React.FC = () => {
             </div>
             <span className="font-title text-title-md tabular-nums">{diffLabel}</span>
           </div>
+          )}
         </article>
 
         {/* Confirm Closing CTA */}

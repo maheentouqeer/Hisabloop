@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { useApp } from '../context/AppContext.tsx';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
+import { selectOnFocus } from '../lib/selectOnFocus.ts';
 
 export const ShoppingModeView: React.FC = () => {
   const {
@@ -36,7 +37,7 @@ export const ShoppingModeView: React.FC = () => {
 
   const handleConfirmExpense = () => {
     if (inCartItems.length === 0) {
-      showToast('Pick at least one item into your cart first');
+      showToast('Pick at least one item into your cart first', 'error');
       return;
     }
     convertPurchasedGroceriesToExpense(inCartItems.map((i) => i.id));
@@ -168,6 +169,7 @@ export const ShoppingModeView: React.FC = () => {
                   </span>
                   <input
                     type="number"
+                    onFocus={selectOnFocus}
                     inputMode="numeric"
                     min={0}
                     value={item.actualPrice}

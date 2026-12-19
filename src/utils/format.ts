@@ -1,7 +1,11 @@
+/**
+ * "Rs. 1,500"; a negative amount always keeps its minus ("-Rs. 1,500").
+ * withSign also puts "+" on positive amounts.
+ */
 export function formatRs(amount: number, withSign = false): string {
   const abs = Math.abs(Math.round(amount)).toLocaleString('en-US');
   if (!withSign) {
-    return `Rs. ${abs}`;
+    return Math.round(amount) < 0 ? `-Rs. ${abs}` : `Rs. ${abs}`;
   }
   if (amount > 0) {
     return `+Rs. ${abs}`;

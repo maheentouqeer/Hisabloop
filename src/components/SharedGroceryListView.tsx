@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
+import { selectOnFocus } from '../lib/selectOnFocus.ts';
 
 export const SharedGroceryListView: React.FC = () => {
   const {
@@ -58,7 +59,7 @@ export const SharedGroceryListView: React.FC = () => {
     e.preventDefault();
     const cleanName = name.trim();
     if (!cleanName) {
-      showToast('Enter an item name first');
+      showToast('Enter an item name first', 'error');
       return;
     }
     addGroceryItem({
@@ -75,6 +76,7 @@ export const SharedGroceryListView: React.FC = () => {
     });
     setName('');
     setQuantity('');
+    setUnit('kg');
     setEstimatedPrice('');
     setNote('');
     setPriority(false);
@@ -243,6 +245,7 @@ export const SharedGroceryListView: React.FC = () => {
                 </span>
                 <input
                   type="number"
+                  onFocus={selectOnFocus}
                   inputMode="numeric"
                   min={0}
                   value={estimatedPrice}

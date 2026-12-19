@@ -1,50 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
+import { longDayLabel, monthKeyOf, resolveDateISO, todayISO } from '../lib/dates.ts';
 import type {
-  ExtractedTransaction,
+  AiEntry,
   PaymentMethod,
   TransactionScope,
   TransactionType,
 } from '../types.ts';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
-
-interface SpeechRecognitionEventLike {
-  results: {
-    [index: number]: {
-      [index: number]: { transcript: string };
-    };
-  };
-}
-
-interface SpeechRecognitionLike {
-  lang: string;
-  interimResults: boolean;
-  maxAlternatives: number;
-  start: () => void;
-  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
-  onerror: (() => void) | null;
-  onend: (() => void) | null;
-}
-
-const HOME_CATEGORIES = [
-  'Groceries',
-  'Utilities',
-  'Education',
-  'Transport',
-  'Health',
-  'Income',
-  'Other',
-];
-
-const BUSINESS_CATEGORIES = [
-  'Shop utilities',
-  'Stock purchases',
-  'Daily sales',
-  'Staff & wages',
-  'Transport & delivery',
-  'Other',
-];
+import { selectOnFocus } from '../lib/selectOnFocus.ts';
+import { useVoiceInput } from '../lib/useVoiceInput.ts';
+import { VoiceLangButton } from './VoiceLangButton.tsx';
 
 export const AddTransactionView: React.FC = () => {
   const {
@@ -54,23 +21,22 @@ export const AddTransactionView: React.FC = () => {
     addTransaction,
     addTxInitialType,
     showToast,
+    categoryOptions,
+    matchCategory,
+    products,
+    setAiDraftSentence,
   } = useApp();
 
   const isBusiness = activeWorkspace.mode === 'business';
-  const categories = isBusiness ? BUSINESS_CATEGORIES : HOME_CATEGORIES;
-
   const [txType, setTxType] = useState<'Expense' | 'Income' | 'Purchase'>(
     isBusiness && addTxInitialType === 'Income' ? 'Expense' : addTxInitialType
   );
-  const [sentence, setSentence] = useState(
-    isBusiness ? 'Haji traders se 3500 ka stock cash khareeda' : 'Kal 2500 ki grocery li'
-  );
+  const [sentence, setSentence] = useState('');
   const [extractStatus, setExtractStatus] = useState<string | null>(null);
   const [extractError, setExtractError] = useState<string | null>(null);
   const [isExtracting, setIsExtracting] = useState(false);
-  const [isListening, setIsListening] = useState(false);
 
-  const [amount, setAmount] = useState(isBusiness ? '3500' : '2500');
+  const [amount, setAmount] = useState('');
   const [category, setCategory] = useState(
     addTxInitialType === 'Purchase'
       ? 'Stock purchases'
@@ -80,17 +46,24 @@ export const AddTransactionView: React.FC = () => {
       ? 'Shop utilities'
       : 'Groceries'
   );
-  const [dateLabel, setDateLabel] = useState('Dec 17, 2026');
-  const [description, setDescription] = useState(
-    addTxInitialType === 'Purchase' ? 'Wholesale stock restock' : 'Grocery shopping'
-  );
-  const [memberName, setMemberName] = useState(activeWorkspace.members[0]?.name || state.user.name);
+  const [dateLabel, setDateLabel] = useState(longDayLabel(todayISO()));
+  const [description, setDescription] = useState('');
+  const memberName = state.user.name;
   const [scope, setScope] = useState<TransactionScope>(
     isBusiness ? 'Shop register' : 'Shared household'
   );
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash');
 
+  // Categories come from the backend; the dropdown shows (and we save) a
+  // valid one even if the current text is not in the list.
+  const categories = categoryOptions(txType);
+  const selectedCategory = categories.includes(category) ? category : categories[0] ?? 'Other';
+
   useEffect(() => {
+    if (isBusiness && addTxInitialType === 'Purchase') {
+      setActiveView('record-purchase');
+      return;
+    }
     setTxType(addTxInitialType);
     if (addTxInitialType === 'Purchase') setCategory('Stock purchases');
     else if (addTxInitialType === 'Income') setCategory('Income');
@@ -101,9 +74,13 @@ export const AddTransactionView: React.FC = () => {
 
   const handleQuickExtract = async (inputText: string) => {
     const clean = inputText.trim();
-    if (!clean) return;
+    if (!clean) {
+      setExtractError('Type what happened first, e.g. "Kal 500 ki sabzi li".');
+      return;
+    }
     setIsExtracting(true);
     setExtractError(null);
+    setExtractStatus(null);
 
     try {
       const res = await fetch('/api/ai/extract-transaction', {
@@ -112,88 +89,81 @@ export const AddTransactionView: React.FC = () => {
         body: JSON.stringify({
           sentence: clean,
           activeMode: activeWorkspace.mode,
-          currentDate: 'Dec 17, 2026',
+          today: todayISO(),
+          categories: isBusiness
+            ? { expense: categoryOptions('Expense') }
+            : { expense: categoryOptions('Expense'), income: categoryOptions('Income') },
+          products: isBusiness ? products.map((p) => ({ name: p.name, unit: p.unit })) : [],
         }),
       });
-      const data = (await res.json()) as { extracted?: ExtractedTransaction; error?: string };
-      if (!res.ok || !data.extracted) {
-        throw new Error(data.error || 'Could not extract sentence.');
+      const data = (await res.json()) as { items?: AiEntry[]; error?: string };
+      if (!res.ok || !Array.isArray(data.items)) {
+        throw new Error(data.error || 'The AI could not read that. Please try again.');
+      }
+      const items = data.items;
+      if (items.length === 0) {
+        setExtractError('No amount found in that sentence. Try e.g. "Kal 500 ki sabzi li".');
+        return;
+      }
+      // Several entries, or a shop sale/purchase (needs products): use the review screen.
+      if (items.length > 1 || items[0].type === 'Sale' || items[0].type === 'Purchase') {
+        setAiDraftSentence(clean);
+        setActiveView('ai-assistant');
+        return;
       }
 
-      const ext = data.extracted;
-      setAmount(String(ext.amount || 0));
-      if (ext.type === 'Income' || ext.type === 'Purchase' || ext.type === 'Expense') {
-        setTxType(ext.type);
-      }
-      if (ext.category) setCategory(ext.category);
-      if (ext.dateLabel) setDateLabel(ext.dateLabel);
+      const ext = items[0];
+      const type = ext.type === 'Income' && !isBusiness ? 'Income' : 'Expense';
+      setTxType(type);
+      setAmount(ext.amount > 0 ? String(ext.amount) : '');
+      const options = categoryOptions(type);
+      const cat = options.includes(ext.category) ? ext.category : matchCategory(type, ext.category || ext.description);
+      setCategory(cat);
+      const iso = /^\d{4}-\d{2}-\d{2}$/.test(ext.date) && ext.date <= todayISO() ? ext.date : todayISO();
+      setDateLabel(longDayLabel(iso));
       if (ext.description) setDescription(ext.description);
-      if (ext.paymentMethod) setPaymentMethod(ext.paymentMethod);
+      if (isBusiness && ext.paymentMethod) setPaymentMethod(ext.paymentMethod);
 
-      setExtractStatus(`Extracted: ${formatRs(ext.amount)} · ${ext.category} · ${ext.dateLabel}`);
+      setExtractStatus(`Filled: ${formatRs(ext.amount)} · ${cat} · ${longDayLabel(iso)}`);
     } catch (err) {
-      setExtractError(err instanceof Error ? err.message : 'Extraction failed.');
+      setExtractError(err instanceof Error ? err.message : 'The AI could not read that. Please try again.');
     } finally {
       setIsExtracting(false);
     }
   };
 
-  const handleVoiceInput = () => {
-    const win = window as unknown as {
-      SpeechRecognition?: new () => SpeechRecognitionLike;
-      webkitSpeechRecognition?: new () => SpeechRecognitionLike;
-    };
-    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
-    if (!SpeechRec) {
-      showToast('Voice input is not available in this browser.');
-      return;
-    }
-    try {
-      const recognition = new SpeechRec();
-      recognition.lang = 'en-PK';
-      recognition.interimResults = false;
-      recognition.maxAlternatives = 1;
-      setIsListening(true);
-      recognition.onresult = (ev) => {
-        const transcript = ev.results[0]?.[0]?.transcript || '';
-        if (transcript) {
-          setSentence(transcript);
-          handleQuickExtract(transcript);
-        }
-      };
-      recognition.onerror = () => {
-        setIsListening(false);
-        showToast('Microphone unavailable.');
-      };
-      recognition.onend = () => setIsListening(false);
-      recognition.start();
-    } catch {
-      setIsListening(false);
-    }
-  };
+  const voice = useVoiceInput(
+    (text) => {
+      setSentence(text);
+      handleQuickExtract(text);
+    },
+    showToast
+  );
+  const isListening = voice.listening;
+  const handleVoiceInput = voice.toggle;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (numericAmount <= 0) {
-      showToast('Enter an amount greater than Rs. 0');
+      showToast('Enter an amount greater than Rs. 0', 'error');
       return;
     }
 
     const finalType: TransactionType = txType;
-    const isYesterday = dateLabel.toLowerCase().includes('16') || dateLabel.toLowerCase().includes('yesterday');
+    const dateISO = resolveDateISO(dateLabel);
 
     addTransaction({
       workspaceId: activeWorkspace.id,
       type: finalType,
       amount: numericAmount,
-      category: category.trim() || 'Other',
-      description: description.trim() || `${finalType} entry`,
-      dateISO: isYesterday ? '2026-12-16' : '2026-12-17',
+      category: selectedCategory,
+      description: description.trim() || selectedCategory,
+      dateISO,
       dateLabel: dateLabel.trim() || 'Today',
       memberName,
       scope: isBusiness ? 'Shop register' : scope,
       paymentMethod,
-      monthKey: state.selectedMonth,
+      monthKey: monthKeyOf(dateISO),
     });
     setActiveView('dashboard');
   };
@@ -248,9 +218,17 @@ export const AddTransactionView: React.FC = () => {
               type="text"
               value={sentence}
               onChange={(e) => setSentence(e.target.value)}
-              aria-label="Describe transaction in everyday language"
-              className="min-h-[44px] flex-1 rounded bg-light-surface-container-lowest/75 dark:bg-dark-surface border border-light-outline-variant/60 dark:border-dark-outline-variant px-gutter-md py-gutter-xs font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleQuickExtract(sentence);
+                }
+              }}
+              placeholder={isBusiness ? 'e.g. Aaj 2000 dukaan ka kiraya diya' : 'e.g. Kal 2500 ki grocery li'}
+              aria-label="Describe transaction in everyday language" dir="auto"
+              className="min-h-[44px] flex-1 min-w-0 rounded bg-light-surface-container-lowest/75 dark:bg-dark-surface border border-light-outline-variant/60 dark:border-dark-outline-variant px-gutter-md py-gutter-xs font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
             />
+            <VoiceLangButton lang={voice.lang} onChange={voice.setLang} disabled={isListening} className="shrink-0" />
             <button
               type="button"
               onClick={handleVoiceInput}
@@ -313,10 +291,7 @@ export const AddTransactionView: React.FC = () => {
           {isBusiness && (
             <button
               type="button"
-              onClick={() => {
-                setTxType('Purchase');
-                setCategory('Stock purchases');
-              }}
+              onClick={() => setActiveView('record-purchase')}
               className={`min-h-[44px] rounded font-label text-label-lg flex items-center justify-center gap-1 transition-colors ${
                 txType === 'Purchase'
                   ? 'bg-warning text-on-warning'
@@ -331,6 +306,10 @@ export const AddTransactionView: React.FC = () => {
           <button
             type="button"
             onClick={() => {
+              if (isBusiness) {
+                setActiveView('record-sale');
+                return;
+              }
               setTxType('Income');
               setCategory('Income');
             }}
@@ -354,6 +333,7 @@ export const AddTransactionView: React.FC = () => {
             <span className="font-headline text-headline-md text-light-primary dark:text-dark-primary">Rs.</span>
             <input
               type="number"
+              onFocus={selectOnFocus}
               inputMode="numeric"
               min={0}
               value={amount}
@@ -370,7 +350,7 @@ export const AddTransactionView: React.FC = () => {
               Category
             </span>
             <select
-              value={categories.includes(category) ? category : categories[0]}
+              value={selectedCategory}
               onChange={(e) => setCategory(e.target.value)}
               className="min-h-[44px] w-full rounded bg-light-surface-container-lowest/75 dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
             >
@@ -413,19 +393,12 @@ export const AddTransactionView: React.FC = () => {
         <div className="grid grid-cols-2 gap-gutter-md">
           <label className="flex flex-col gap-gutter-xs">
             <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-              {txType === 'Income' ? 'Received by' : 'Paid by'}
+              Added by
             </span>
-            <select
-              value={memberName}
-              onChange={(e) => setMemberName(e.target.value)}
-              className="min-h-[44px] w-full rounded bg-light-surface-container-lowest/75 dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
-            >
-              {activeWorkspace.members.map((m) => (
-                <option key={m.id} value={m.name}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
+            {/* The backend records whoever is signed in; it can't be someone else. */}
+            <span className="min-h-[44px] w-full rounded bg-light-surface-container-low/60 dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface flex items-center">
+              {state.user.name} (you)
+            </span>
           </label>
 
           <label className="flex flex-col gap-gutter-xs">
@@ -450,7 +423,8 @@ export const AddTransactionView: React.FC = () => {
           </label>
         </div>
 
-        {/* Payment Method */}
+        {/* Payment Method (shop only: Home records are kept per household/personal pot) */}
+        {isBusiness && (
         <fieldset className="flex flex-col gap-gutter-xs">
           <legend className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface mb-gutter-xs">
             Payment method
@@ -472,6 +446,7 @@ export const AddTransactionView: React.FC = () => {
             ))}
           </div>
         </fieldset>
+        )}
 
         {/* Primary Save CTA */}
         <button

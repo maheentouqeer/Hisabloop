@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext.tsx';
+import { loadWorkspaceCardStats } from '../lib/backend.ts';
 import type { WorkspaceMode } from '../types.ts';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
+import { selectOnFocus } from '../lib/selectOnFocus.ts';
 
 export const WorkspaceSwitcherView: React.FC = () => {
   const {
@@ -19,16 +21,28 @@ export const WorkspaceSwitcherView: React.FC = () => {
   const [creatingMode, setCreatingMode] = useState<WorkspaceMode | null>(null);
   const [newName, setNewName] = useState('');
   const [newInitialAmount, setNewInitialAmount] = useState('');
+  // Card numbers for every workspace, not just the open one.
+  const [cardStats, setCardStats] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    loadWorkspaceCardStats(state.workspaces, state.selectedMonth)
+      .then((stats) => !cancelled && setCardStats(stats))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [state.workspaces, state.selectedMonth, state.transactions]);
 
   const handleJoin = (e: React.FormEvent) => {
     e.preventDefault();
     if (!joinCode.trim()) {
-      showToast('Enter an 8-character household code');
+      showToast('Enter the 8-character join code', 'error');
       return;
     }
     const ok = joinWorkspaceByCode(joinCode);
     if (!ok) {
-      showToast('Enter a valid household code like KHAN-4821');
+      showToast('A join code has 8 letters and numbers, like K7P2QX9M', 'error');
     }
   };
 
@@ -36,10 +50,11 @@ export const WorkspaceSwitcherView: React.FC = () => {
     e.preventDefault();
     if (!creatingMode) return;
     if (!newName.trim()) {
-      showToast('Enter a workspace name');
+      showToast('Enter a workspace name', 'error');
       return;
     }
-    const amt = parseInt(newInitialAmount || '0', 10) || (creatingMode === 'home' ? 75000 : 10000);
+    // Only a shop takes an amount (cash already in the drawer); empty means 0.
+    const amt = creatingMode === 'business' ? Math.max(0, parseInt(newInitialAmount || '0', 10) || 0) : 0;
     createWorkspace(newName, creatingMode, amt);
     setCreatingMode(null);
     setNewName('');
@@ -47,17 +62,14 @@ export const WorkspaceSwitcherView: React.FC = () => {
   };
 
   const getWorkspaceMeta = (wsId: string, mode: WorkspaceMode, budgetLimit: number, memberCount: number) => {
+    const members = `${memberCount} member${memberCount === 1 ? '' : 's'}`;
     if (mode === 'home') {
-      const monthExpenses = state.transactions
-        .filter((t) => t.workspaceId === wsId && t.monthKey === state.selectedMonth && t.type === 'Expense')
-        .reduce((s, t) => s + t.amount, 0);
-      const remaining = Math.max(0, budgetLimit - monthExpenses);
-      return `${memberCount} member${memberCount === 1 ? '' : 's'} · Budget ${formatRs(remaining)} left`;
+      if (budgetLimit <= 0) return `${members} · No budget set`;
+      const remaining = budgetLimit - (cardStats[wsId] ?? 0);
+      if (remaining < 0) return `${members} · Over budget by ${formatRs(-remaining)}`;
+      return `${members} · Budget ${formatRs(remaining)} left`;
     }
-    const todaySales = state.transactions
-      .filter((t) => t.workspaceId === wsId && t.dateISO === '2026-12-17' && t.type === 'Sale')
-      .reduce((s, t) => s + t.amount, 0);
-    return `Today's sales ${formatRs(todaySales)}`;
+    return `${members} · Today's sales ${formatRs(cardStats[wsId] ?? 0)}`;
   };
 
   return (
@@ -143,7 +155,18 @@ export const WorkspaceSwitcherView: React.FC = () => {
                           : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
                       }`}
                     >
-                      {getWorkspaceMeta(ws.id, ws.mode, ws.monthlyBudgetLimit, ws.members.length)}
+                      {(() => {
+                        const meta = getWorkspaceMeta(ws.id, ws.mode, ws.monthlyBudgetLimit, ws.members.length);
+                        const [count, rest] = meta.split(' · ');
+                        return rest?.startsWith('Over budget') ? (
+                          <>
+                            {count} ·{' '}
+                            <span className="text-light-error dark:text-dark-error font-semibold">{rest}</span>
+                          </>
+                        ) : (
+                          meta
+                        );
+                      })()}
                     </p>
                   </div>
                 </div>
@@ -167,7 +190,7 @@ export const WorkspaceSwitcherView: React.FC = () => {
               Join a family household
             </h2>
             <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Enter the 8-character code shared by a family member (e.g. KHAN-4821 or SHAH-9032).
+              Enter the 8-character code a family member or shop owner shared with you (e.g. K7P2QX9M).
             </p>
           </div>
           <form onSubmit={handleJoin} className="flex items-center gap-gutter-sm">
@@ -175,7 +198,7 @@ export const WorkspaceSwitcherView: React.FC = () => {
               type="text"
               value={joinCode}
               onChange={(e) => setJoinCode(e.target.value)}
-              placeholder="e.g. KHAN-4821"
+              placeholder="e.g. K7P2QX9M"
               aria-label="Household join code"
               className="min-h-[44px] flex-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface uppercase focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
             />
@@ -223,19 +246,27 @@ export const WorkspaceSwitcherView: React.FC = () => {
                   className="min-h-[44px] w-full rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
                 />
               </label>
+              {creatingMode === 'business' ? (
               <label className="flex flex-col gap-gutter-xs">
                 <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                  {creatingMode === 'home' ? 'Monthly budget limit (Rs.)' : 'Opening cash drawer (Rs.)'}
+                  Cash already in the drawer (Rs.) · optional
                 </span>
                 <input
                   type="number"
+                  onFocus={selectOnFocus}
                   inputMode="numeric"
                   value={newInitialAmount}
                   onChange={(e) => setNewInitialAmount(e.target.value)}
-                  placeholder={creatingMode === 'home' ? '75000' : '10000'}
+                  min={0}
+                  placeholder="0"
                   className="min-h-[44px] w-full rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface tabular-nums focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
                 />
               </label>
+              ) : (
+                <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Set this household's budget per category on the Family budget screen after creating it.
+                </p>
+              )}
               <button
                 type="submit"
                 className="min-h-[44px] px-gutter-lg py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container"

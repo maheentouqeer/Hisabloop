@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { MONTH_OPTIONS } from '../data/sampleData.ts';
+import { MONTH_OPTIONS, addDaysISO, monthRange, shortDayLabel, todayISO } from '../lib/dates.ts';
+import { profitText, useBusinessSummary } from '../lib/useBusinessSummary.ts';
 import { useApp } from '../context/AppContext.tsx';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
@@ -31,10 +32,10 @@ export const ReportsView: React.FC = () => {
       return workspaceTx.filter((t) => t.monthKey === state.selectedMonth);
     }
     if (bizPeriod === 'Daily') {
-      return workspaceTx.filter((t) => t.dateISO === '2026-12-17');
+      return workspaceTx.filter((t) => t.dateISO === todayISO());
     }
     if (bizPeriod === 'Weekly') {
-      return workspaceTx.filter((t) => t.dateISO >= '2026-12-11' && t.dateISO <= '2026-12-17');
+      return workspaceTx.filter((t) => t.dateISO >= addDaysISO(todayISO(), -6) && t.dateISO <= todayISO());
     }
     return workspaceTx.filter((t) => t.monthKey === state.selectedMonth);
   }, [workspaceTx, isBusiness, state.selectedMonth, bizPeriod]);
@@ -90,7 +91,7 @@ export const ReportsView: React.FC = () => {
       income,
       expenses,
       net: income - expenses,
-      entryCount: periodTx.length,
+      entryCount: periodTx.filter((t) => t.type !== 'Income').length,
       sharedOut,
       personalOut,
       sharedPct,
@@ -100,22 +101,25 @@ export const ReportsView: React.FC = () => {
     };
   }, [periodTx, activeWorkspace.members]);
 
+  // Real profit for the selected shop period, calculated by the backend.
+  const bizRange =
+    bizPeriod === 'Daily'
+      ? { from: todayISO(), to: todayISO() }
+      : bizPeriod === 'Weekly'
+      ? { from: addDaysISO(todayISO(), -6), to: todayISO() }
+      : monthRange(state.selectedMonth);
+  const bizSummary = useBusinessSummary(bizRange.from, bizRange.to);
+
   // Business metrics
   const bizMetrics = useMemo(() => {
     let sales = 0;
     let purchases = 0;
     let expenses = 0;
-    let estProfit = 0;
-    let hasCostTracked = false;
     const expenseByCat = new Map<string, number>();
 
     for (const tx of periodTx) {
       if (tx.type === 'Sale') {
         sales += tx.amount;
-        if (typeof tx.costAmount === 'number') {
-          hasCostTracked = true;
-          estProfit += Math.max(0, tx.amount - tx.costAmount);
-        }
       } else if (tx.type === 'Purchase') {
         purchases += tx.amount;
       } else if (tx.type === 'Expense') {
@@ -136,21 +140,24 @@ export const ReportsView: React.FC = () => {
       sales,
       purchases,
       expenses,
-      estProfit,
-      hasCostTracked,
       expenseCategories,
     };
   }, [periodTx]);
 
   const handleExportCsv = () => {
-    const header = ['Date', 'Type', 'Category', 'Description', 'Member', 'Payment Method', 'Amount (PKR)'];
+    const isShop = activeWorkspace.mode === 'business';
+    const quote = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const header = isShop
+      ? ['Date', 'Type', 'Category', 'Description', 'Customer / Supplier', 'Member', 'Payment Method', 'Amount (PKR)']
+      : ['Date', 'Type', 'Category', 'Description', 'Member', 'Visibility', 'Amount (PKR)'];
     const rows = periodTx.map((tx) => [
       tx.dateISO,
       tx.type,
-      `"${tx.category.replace(/"/g, '""')}"`,
-      `"${tx.description.replace(/"/g, '""')}"`,
-      `"${tx.memberName.replace(/"/g, '""')}"`,
-      `"${tx.paymentMethod}"`,
+      quote(tx.category),
+      quote(tx.description),
+      ...(isShop ? [quote(tx.partyName ?? '')] : []),
+      quote(tx.memberName),
+      quote(isShop ? tx.paymentMethod : tx.scope),
       String(tx.amount),
     ]);
     const csv = [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
@@ -200,7 +207,7 @@ export const ReportsView: React.FC = () => {
             >
               {MONTH_OPTIONS.map((m) => (
                 <option key={m.key} value={m.key}>
-                  {m.shortLabel} 2026
+                  {m.shortLabel} {m.key.slice(0, 4)}
                 </option>
               ))}
             </select>
@@ -371,10 +378,10 @@ export const ReportsView: React.FC = () => {
   // BUSINESS REPORTS VIEW
   const periodLabel =
     bizPeriod === 'Daily'
-      ? 'Today, Dec 17'
+      ? `Today, ${shortDayLabel(todayISO())}`
       : bizPeriod === 'Weekly'
       ? 'Last 7 days'
-      : `${activeMonthObj.shortLabel} 2026`;
+      : activeMonthObj.label;
 
   return (
     <div className="px-page-margin-mobile pt-gutter-lg lg:p-0 flex flex-col gap-gutter-xl">
@@ -461,15 +468,22 @@ export const ReportsView: React.FC = () => {
       <article className="bg-success-container/40 border border-success/30 rounded-md p-gutter-lg flex flex-col gap-gutter-xs">
         <div className="flex items-center justify-between gap-gutter-md">
           <span className="font-title text-title-md text-on-success-container">
-            Gross profit estimate
+            Gross profit
           </span>
           <span className="font-headline text-headline-md text-success tabular-nums">
-            {bizMetrics.hasCostTracked ? formatRs(bizMetrics.estProfit) : 'Rs. 0'}
+            {profitText(bizSummary, formatRs)}
           </span>
         </div>
         <p className="font-label text-label-sm text-on-success-container">
-          Estimated only from items with recorded purchase cost data.
+          {bizSummary && bizSummary.grossProfit === null
+            ? 'Incomplete: a sale in this period has no product cost.'
+            : 'Sales minus the stock cost of the goods sold.'}
         </p>
+        {bizSummary && bizSummary.operatingProfit !== null && (
+          <p className="font-label text-label-md text-on-success-container">
+            After shop expenses (net profit): {formatRs(bizSummary.operatingProfit, bizSummary.operatingProfit < 0)}
+          </p>
+        )}
       </article>
 
       {/* Shop Expense Breakdown */}

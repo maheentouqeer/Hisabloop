@@ -13,6 +13,8 @@ import { ShoppingModeView } from './components/ShoppingModeView.tsx';
 import { AiAssistantView } from './components/AiAssistantView.tsx';
 import { AddTransactionView } from './components/AddTransactionView.tsx';
 import { RecordSaleView } from './components/RecordSaleView.tsx';
+import { RecordPurchaseView } from './components/RecordPurchaseView.tsx';
+import { ProductsView } from './components/ProductsView.tsx';
 import { DailyClosingView } from './components/DailyClosingView.tsx';
 import { TransactionsView } from './components/TransactionsView.tsx';
 import { WorkspaceSwitcherView } from './components/WorkspaceSwitcherView.tsx';
@@ -21,9 +23,17 @@ import { HouseholdView } from './components/HouseholdView.tsx';
 import { ReportsView } from './components/ReportsView.tsx';
 
 const AppRouter: React.FC = () => {
-  const { state, activeWorkspace } = useApp();
+  const { state, activeWorkspace, ready } = useApp();
 
-  if (!state.isAuthenticated) {
+  if (!ready) {
+    return (
+      <div className="min-h-screen flex items-center justify-center font-label text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        Loading HisabSaathi…
+      </div>
+    );
+  }
+
+  if (!state.isAuthenticated || !activeWorkspace.id) {
     return <WelcomeLogin />;
   }
 
@@ -41,6 +51,10 @@ const AppRouter: React.FC = () => {
         return <AddTransactionView />;
       case 'record-sale':
         return <RecordSaleView />;
+      case 'record-purchase':
+        return <RecordPurchaseView />;
+      case 'products':
+        return <ProductsView />;
       case 'daily-closing':
         return <DailyClosingView />;
       case 'workspace-switcher':

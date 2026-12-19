@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { MONTH_OPTIONS } from '../data/sampleData.ts';
+import { MONTH_OPTIONS } from '../lib/dates.ts';
 import { useApp } from '../context/AppContext.tsx';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
@@ -44,7 +44,7 @@ export const HomeDashboard: React.FC = () => {
       }
     }
 
-    const budgetLimit = activeWorkspace.monthlyBudgetLimit || 85000;
+    const budgetLimit = activeWorkspace.monthlyBudgetLimit || 0;
     const remainingBudget = budgetLimit - expenses;
     const usedPercent = budgetLimit > 0 ? Math.min(100, Math.round((expenses / budgetLimit) * 100)) : 0;
     const netSavings = income - expenses;
@@ -54,7 +54,7 @@ export const HomeDashboard: React.FC = () => {
       income,
       expenses,
       expenseCount,
-      contributorCount: Math.max(incomeContributors.size, 1),
+      contributorCount: incomeContributors.size,
       budgetLimit,
       remainingBudget,
       usedPercent,
@@ -64,11 +64,7 @@ export const HomeDashboard: React.FC = () => {
   }, [monthTransactions, activeWorkspace.monthlyBudgetLimit]);
 
   const monthlySeries = useMemo(() => {
-    const orderedMonths = [
-      { key: '2026-10', label: 'Oct' },
-      { key: '2026-11', label: 'Nov' },
-      { key: '2026-12', label: 'Dec' },
-    ];
+    const orderedMonths = [...MONTH_OPTIONS].reverse().map((m) => ({ key: m.key, label: m.shortLabel }));
     const rows = orderedMonths.map((m) => {
       let inc = 0;
       let exp = 0;
@@ -169,12 +165,22 @@ export const HomeDashboard: React.FC = () => {
               Remaining household budget
             </p>
             <p className="font-headline text-display-lg-mobile text-light-on-primary tabular-nums mt-gutter-xs">
-              {formatRs(summary.remainingBudget)}
+              {summary.budgetLimit > 0 ? formatRs(summary.remainingBudget) : 'No budget set'}
             </p>
           </div>
-          <span className="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary-container shrink-0">
-            <span className="font-label text-label-md tabular-nums">{summary.usedPercent}% used</span>
-          </span>
+          {summary.budgetLimit > 0 ? (
+            <span className="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary-container shrink-0">
+              <span className="font-label text-label-md tabular-nums">{summary.usedPercent}% used</span>
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setActiveView('budget')}
+              className="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary-container shrink-0 font-label text-label-md"
+            >
+              Set budget
+            </button>
+          )}
         </header>
 
         <div className="w-full h-2 rounded-full bg-light-primary-container overflow-hidden">
@@ -214,12 +220,27 @@ export const HomeDashboard: React.FC = () => {
             <Icon name="savings" className="text-[20px] text-light-on-primary-container" />
           </div>
           <div>
-            <p className="font-headline text-headline-lg text-light-on-primary tabular-nums">
-              {formatRs(summary.remainingBudget)}
-            </p>
-            <p className="font-label text-label-md text-light-on-primary-container mt-gutter-xs">
-              of {formatRs(summary.budgetLimit)} limit ({summary.usedPercent}% used)
-            </p>
+            {summary.budgetLimit > 0 ? (
+              <>
+                <p className="font-headline text-headline-lg text-light-on-primary tabular-nums">
+                  {formatRs(summary.remainingBudget)}
+                </p>
+                <p className="font-label text-label-md text-light-on-primary-container mt-gutter-xs">
+                  of {formatRs(summary.budgetLimit)} limit ({summary.usedPercent}% used)
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="font-headline text-headline-lg text-light-on-primary">No budget set</p>
+                <button
+                  type="button"
+                  onClick={() => setActiveView('budget')}
+                  className="font-label text-label-md text-light-on-primary-container mt-gutter-xs hover:underline"
+                >
+                  Set category budgets &rarr;
+                </button>
+              </>
+            )}
           </div>
         </article>
 

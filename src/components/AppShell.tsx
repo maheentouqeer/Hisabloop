@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { MONTH_OPTIONS } from '../data/sampleData.ts';
+import { MONTH_OPTIONS, shortDayLabel, todayISO } from '../lib/dates.ts';
 import { useApp } from '../context/AppContext.tsx';
 import type { AppView } from '../types.ts';
 import { Icon } from './Icon.tsx';
@@ -11,6 +11,7 @@ interface AppShellProps {
 const FOCUSED_MOBILE_VIEWS: AppView[] = [
   'add-transaction',
   'record-sale',
+  'record-purchase',
   'daily-closing',
   'shopping',
   'workspace-switcher',
@@ -29,7 +30,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     switchWorkspace,
     signOut,
     markNotificationsRead,
-    resetDemoData,
+    refreshData,
     setAddTxInitialType,
   } = useApp();
 
@@ -49,7 +50,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const isClosingDoneToday = useMemo(
     () =>
       state.closingRecords.some(
-        (c) => c.workspaceId === activeWorkspace.id && c.dateISO === '2026-12-17' && c.status === 'Closed'
+        (c) => c.workspaceId === activeWorkspace.id && c.dateISO === todayISO() && c.status === 'Closed'
       ),
     [state.closingRecords, activeWorkspace.id]
   );
@@ -70,6 +71,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const businessNavItems: { view: AppView; label: string; icon: string; dueBadge?: boolean }[] = [
     { view: 'dashboard', label: 'Dashboard', icon: 'storefront' },
     { view: 'record-sale', label: 'Record sale', icon: 'point_of_sale' },
+    { view: 'products', label: 'Products & stock', icon: 'inventory_2' },
     { view: 'transactions', label: 'Transactions', icon: 'receipt_long' },
     { view: 'daily-closing', label: 'Daily closing', icon: 'lock_clock', dueBadge: !isClosingDoneToday },
     { view: 'reports', label: 'Reports', icon: 'bar_chart' },
@@ -84,7 +86,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       case 'grocery':
         return {
           title: 'Shared grocery list',
-          subtitle: `${activeWorkspace.name} · Synced across ${activeWorkspace.members.length} family phones`,
+          subtitle: `${activeWorkspace.name} · Synced across ${activeWorkspace.members.length} family ${activeWorkspace.members.length === 1 ? 'phone' : 'phones'}`,
         };
       case 'shopping':
         return {
@@ -111,10 +113,20 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           title: 'Record sale',
           subtitle: `${activeWorkspace.name} · Counter & digital register`,
         };
+      case 'record-purchase':
+        return {
+          title: 'Record stock purchase',
+          subtitle: `${activeWorkspace.name} · Goods bought to sell`,
+        };
+      case 'products':
+        return {
+          title: 'Products & stock',
+          subtitle: `${activeWorkspace.name} · Live stock from purchases and sales`,
+        };
       case 'daily-closing':
         return {
           title: 'Daily closing',
-          subtitle: `Dec 17 · ${activeWorkspace.shortName}`,
+          subtitle: `${shortDayLabel(todayISO())} · ${activeWorkspace.shortName}`,
         };
       case 'budget':
         return {
@@ -292,7 +304,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       {/* Main Content Column */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Desktop Top Header */}
-        <header className="hidden lg:flex bg-light-surface-container-lowest/80 dark:bg-dark-surface-container-low/85 backdrop-blur-md border-b border-light-outline-variant/60 dark:border-dark-outline-variant px-page-margin-desktop py-gutter-md items-center justify-between gap-gutter-lg sticky top-0 z-30">
+        <header className="hidden lg:flex bg-light-surface-container-lowest/80 dark:bg-dark-surface-container-low/85 backdrop-blur-md border-b border-light-outline-variant/60 dark:border-dark-outline-variant px-page-margin-desktop py-gutter-md items-center justify-between gap-gutter-lg sticky top-0 z-40">
           <div className="min-w-0">
             <h1 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface truncate">
               {headerInfo.title}
@@ -316,7 +328,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               >
                 <Icon name="calendar_today" className="text-[18px] text-light-on-surface-variant dark:text-dark-on-surface-variant" />
                 <span className="font-label text-label-lg">
-                  {isBusiness ? 'Today, Dec 17' : activeMonthObj.label}
+                  {isBusiness ? `Today, ${shortDayLabel(todayISO())}` : activeMonthObj.label}
                 </span>
               </button>
               {monthOpen && (
@@ -396,6 +408,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                       Close
                     </button>
                   </div>
+                  {state.notifications.length === 0 && (
+                    <p className="py-gutter-sm font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      No notifications yet.
+                    </p>
+                  )}
                   {state.notifications.map((n) => (
                     <button
                       key={n.id}
@@ -459,13 +476,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   <button
                     type="button"
                     onClick={() => {
-                      resetDemoData();
+                      refreshData();
                       setProfileOpen(false);
                     }}
                     className="w-full flex items-center gap-2 px-gutter-sm py-2 rounded hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md text-light-on-surface dark:text-dark-on-surface"
                   >
-                    <Icon name="restart_alt" className="text-[18px]" />
-                    <span>Reset sample data</span>
+                    <Icon name="refresh" className="text-[18px]" />
+                    <span>Refresh data</span>
                   </button>
                   <button
                     type="button"
@@ -486,7 +503,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
         {/* Mobile Top App Bar (only on main tab views) */}
         {!hideMobileChrome && (
-          <header className="lg:hidden sticky top-0 z-30 bg-light-surface/85 dark:bg-dark-surface/85 backdrop-blur-md border-b border-light-outline-variant/60 dark:border-dark-outline-variant px-page-margin-mobile py-gutter-sm flex items-center justify-between gap-gutter-sm">
+          <header className="lg:hidden sticky top-0 z-40 bg-light-surface/85 dark:bg-dark-surface/85 backdrop-blur-md border-b border-light-outline-variant/60 dark:border-dark-outline-variant px-page-margin-mobile py-gutter-sm flex items-center justify-between gap-gutter-sm">
             <div className="flex items-center gap-gutter-sm min-w-0">
               <div className="w-9 h-9 rounded bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
                 <Icon name={isBusiness ? 'storefront' : 'account_balance_wallet'} className="text-[20px]" />
@@ -544,6 +561,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                       Close
                     </button>
                   </div>
+                  {state.notifications.length === 0 && (
+                    <p className="py-gutter-sm font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      No notifications yet.
+                    </p>
+                  )}
                   {state.notifications.map((n) => (
                     <button
                       key={n.id}
@@ -589,13 +611,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   <button
                     type="button"
                     onClick={() => {
-                      resetDemoData();
+                      refreshData();
                       setProfileOpen(false);
                     }}
                     className="w-full flex items-center gap-2 px-gutter-sm py-2 rounded hover:bg-light-surface-container-low font-label text-label-md text-light-on-surface dark:text-dark-on-surface"
                   >
-                    <Icon name="restart_alt" className="text-[18px]" />
-                    <span>Reset sample data</span>
+                    <Icon name="refresh" className="text-[18px]" />
+                    <span>Refresh data</span>
                   </button>
                   <button
                     type="button"
@@ -763,7 +785,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 lg:left-auto lg:translate-x-0 lg:right-6 z-50 w-[calc(100%-32px)] max-w-[358px] lg:w-auto px-gutter-lg py-gutter-md rounded-md bg-light-inverse-surface text-light-inverse-on-surface shadow-md flex items-center justify-between gap-gutter-sm"
         >
           <span className="font-label text-label-md">{toast.message}</span>
-          <Icon name="check_circle" className="text-[18px] text-light-inverse-primary shrink-0" />
+          {toast.kind === 'error' ? (
+            <Icon name="error" className="text-[18px] text-light-error-container shrink-0" />
+          ) : (
+            <Icon name="check_circle" className="text-[18px] text-light-inverse-primary shrink-0" />
+          )}
         </div>
       )}
     </div>

@@ -1,16 +1,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { MONTH_OPTIONS } from '../data/sampleData.ts';
+import { MONTH_OPTIONS } from '../lib/dates.ts';
 import { useApp } from '../context/AppContext.tsx';
 import { formatRs } from '../utils/format.ts';
 import { Icon } from './Icon.tsx';
+import { selectOnFocus } from '../lib/selectOnFocus.ts';
 
+// Every home expense category from the backend, so each can get a budget.
+// Unset categories show 0; real limits come from the budgets table.
 const DEFAULT_CATEGORY_LIMITS: Record<string, number> = {
-  Utilities: 12000,
-  Groceries: 25000,
-  Education: 15000,
-  Transport: 8000,
-  Health: 4000,
-  Other: 4000,
+  Groceries: 0,
+  Utilities: 0,
+  Fuel: 0,
+  Rent: 0,
+  Education: 0,
+  Transport: 0,
+  Health: 0,
+  Other: 0,
 };
 
 function getCategoryMeta(category: string): { icon: string; displayName: string } {
@@ -37,7 +42,6 @@ export const FamilyBudgetView: React.FC = () => {
   const {
     state,
     activeWorkspace,
-    updateBudgetLimit,
     updateCategoryLimits,
     setActiveView,
     setAddTxInitialType,
@@ -52,17 +56,18 @@ export const FamilyBudgetView: React.FC = () => {
   );
 
   const [isEditing, setIsEditing] = useState(false);
-  const [limitInput, setLimitInput] = useState(String(activeWorkspace.monthlyBudgetLimit || 85000));
   const [catInputs, setCatInputs] = useState<Record<string, string>>(() =>
     Object.fromEntries(Object.entries(mergedCategoryLimits).map(([k, v]) => [k, String(v)]))
   );
 
   useEffect(() => {
-    setLimitInput(String(activeWorkspace.monthlyBudgetLimit || 85000));
     setCatInputs(
       Object.fromEntries(Object.entries(mergedCategoryLimits).map(([k, v]) => [k, String(v)]))
     );
-  }, [activeWorkspace.id, activeWorkspace.monthlyBudgetLimit, mergedCategoryLimits]);
+  }, [activeWorkspace.id, mergedCategoryLimits]);
+
+  // The monthly budget is the sum of the category budgets (how the backend stores it).
+  const categoryTotal = Object.values(catInputs).reduce((sum, v) => sum + Math.max(0, Number(v) || 0), 0);
 
   const activeMonthObj = MONTH_OPTIONS.find((m) => m.key === state.selectedMonth) || MONTH_OPTIONS[0];
 
@@ -83,9 +88,9 @@ export const FamilyBudgetView: React.FC = () => {
       }
     }
 
-    const limit = activeWorkspace.monthlyBudgetLimit || 85000;
+    const limit = activeWorkspace.monthlyBudgetLimit || 0;
     const remaining = limit - spent;
-    const pctUsed = limit > 0 ? Math.min(100, Math.round((spent / limit) * 100)) : 0;
+    const pctUsed = limit > 0 ? Math.round((spent / limit) * 100) : 0;
 
     const allCategoryNames = Array.from(
       new Set([...Object.keys(mergedCategoryLimits), ...Array.from(byCategory.keys())])
@@ -121,12 +126,10 @@ export const FamilyBudgetView: React.FC = () => {
 
   const handleSaveAllLimits = (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanMonthly = Math.max(0, Number(limitInput) || 0);
     const nextCategoryLimits: Record<string, number> = {};
     for (const [key, val] of Object.entries(catInputs)) {
       nextCategoryLimits[key] = Math.max(0, Number(val) || 0);
     }
-    updateBudgetLimit(cleanMonthly);
     updateCategoryLimits(nextCategoryLimits);
     setIsEditing(false);
   };
@@ -179,14 +182,15 @@ export const FamilyBudgetView: React.FC = () => {
             <form onSubmit={handleSaveAllLimits} className="flex flex-col gap-gutter-md">
               <label className="flex flex-col gap-gutter-xs">
                 <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                  Monthly household budget (PKR)
+                  Monthly household budget (PKR) · total of categories
                 </span>
                 <input
                   type="number"
+                  onFocus={selectOnFocus}
                   inputMode="numeric"
                   min={0}
-                  value={limitInput}
-                  onChange={(e) => setLimitInput(e.target.value)}
+                  value={categoryTotal}
+                  readOnly
                   className="min-h-[44px] w-full rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md font-title text-title-md text-light-on-surface dark:text-dark-on-surface tabular-nums focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
                 />
               </label>
@@ -199,6 +203,7 @@ export const FamilyBudgetView: React.FC = () => {
                     </span>
                     <input
                       type="number"
+                      onFocus={selectOnFocus}
                       inputMode="numeric"
                       min={0}
                       value={catInputs[cat]}
@@ -234,9 +239,11 @@ export const FamilyBudgetView: React.FC = () => {
                     {formatRs(stats.limit)}
                   </p>
                 </div>
-                <span className="px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-md tabular-nums shrink-0">
-                  {stats.pctUsed}% spent
-                </span>
+                {stats.limit > 0 && (
+                  <span className="px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-md tabular-nums shrink-0">
+                    {stats.pctUsed}% spent
+                  </span>
+                )}
               </div>
 
               <div className="w-full h-2.5 rounded-full bg-light-primary-container overflow-hidden">
@@ -258,7 +265,7 @@ export const FamilyBudgetView: React.FC = () => {
                 <div>
                   <span className="font-label text-label-sm text-light-on-primary-container">Remaining</span>
                   <p className="font-title text-title-lg text-light-on-primary tabular-nums">
-                    {formatRs(stats.remaining)}
+                    {stats.limit > 0 ? formatRs(stats.remaining) : 'No budget set'}
                   </p>
                 </div>
               </div>
@@ -384,14 +391,15 @@ export const FamilyBudgetView: React.FC = () => {
             <form onSubmit={handleSaveAllLimits} className="flex flex-col gap-gutter-md">
               <label className="flex flex-col gap-gutter-xs">
                 <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                  Monthly household budget (PKR)
+                  Monthly household budget (PKR) · total of categories
                 </span>
                 <input
                   type="number"
+                  onFocus={selectOnFocus}
                   inputMode="numeric"
                   min={0}
-                  value={limitInput}
-                  onChange={(e) => setLimitInput(e.target.value)}
+                  value={categoryTotal}
+                  readOnly
                   className="min-h-[44px] w-full rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md font-title text-title-md text-light-on-surface dark:text-dark-on-surface tabular-nums focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
                 />
               </label>
@@ -408,6 +416,7 @@ export const FamilyBudgetView: React.FC = () => {
                       </span>
                       <input
                         type="number"
+                        onFocus={selectOnFocus}
                         inputMode="numeric"
                         min={0}
                         value={catInputs[cat]}
