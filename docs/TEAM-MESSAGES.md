@@ -2,6 +2,8 @@
 
 Copy each block and send it as is. The full list with tick boxes is in `docs/TEST-LOG.md`.
 
+**For both of you:** to run the AI locally, make your own free Gemini key at Google AI Studio (aistudio.google.com) and put it in your own `.env` as `GEMINI_API_KEY=...` (see `.env.example`). Never commit `.env`. Without a key, everything except the AI works. Please also test the app yourselves: I tested as much as I could, but fresh eyes catch different things.
+
 ---
 
 ## To Anas (backend)
@@ -21,7 +23,14 @@ Please run `npx supabase db push --dry-run` first, check it only touches `void_b
 - Future dates are accepted for transactions. Should the RPC refuse dates after today (Asia/Karachi)?
 - Small one, already handled on our side: the app now rewords "Voiding would reduce stock below zero" to "Deleting this would make X stock go below zero", so users see Delete-language. If you ever change that message text, tell me so the rewording keeps working.
 
-**3. FYI**
+**3. Putting the app online (your area, as it's backend/hosting)**
+We need a live https link soon: some things can't be tested on a real phone without it (the AI's microphone only works on https), and the judges will need a link.
+- `server.ts` runs the AI endpoint and holds the Gemini key, so the key must live on a server, never in the browser or GitHub.
+- Option A: frontend on GitHub Pages + the AI endpoint moved to a Supabase Edge Function, with `GEMINI_API_KEY` as a Supabase secret (free, always on). Usman can help move the AI code.
+- Option B: Render/Railway running `server.ts` as it is, with the 3 values from `.env.example` set as host secrets (simplest; the free Render plan sleeps when idle).
+- Either way: add the live address to Supabase Auth's allowed site URLs so login emails point to it.
+
+**4. FYI**
 The AI does not use `ai_drafts` / `confirm_ai_draft` (they only accept home types). The AI fills the normal forms and saves through `create_transaction`, `create_sale` and `create_purchase`, after the user checks every entry.
 
 Thanks!
