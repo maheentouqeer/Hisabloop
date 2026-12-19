@@ -321,17 +321,7 @@ export const TransactionsView: React.FC = () => {
                         className="min-h-[42px] rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant px-gutter-md font-body text-body-md text-light-on-surface dark:text-dark-on-surface"
                       />
                     </label>
-                    <label className="flex flex-col gap-gutter-xs">
-                      <span className="font-label text-label-sm text-light-on-surface-variant">Visibility</span>
-                      <select
-                        value={editingTx.scope === 'Personal only' ? 'Personal only' : 'Shared household'}
-                        onChange={(e) => setEditingTx({ ...editingTx, scope: e.target.value as Transaction['scope'] })}
-                        className="min-h-[42px] rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant px-gutter-md font-body text-body-md text-light-on-surface dark:text-dark-on-surface"
-                      >
-                        <option value="Shared household">Shared household</option>
-                        <option value="Personal only">Personal only</option>
-                      </select>
-                    </label>
+
                   </div>
                 )}
 
