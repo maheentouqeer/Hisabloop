@@ -152,18 +152,9 @@ export const WelcomeLogin: React.FC = () => {
             </label>
 
             <label className="flex flex-col gap-gutter-xs">
-              <div className="flex items-center justify-between">
-                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                  Password
-                </span>
-                <button
-                  type="button"
-                  onClick={() => showToast('Password reset is coming soon. Ask your workspace owner for help.')}
-                  className="font-label text-label-md text-light-primary dark:text-dark-primary hover:underline"
-                >
-                  Forgot password?
-                </button>
-              </div>
+              <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+                Password
+              </span>
               <div className="relative flex items-center">
                 <input
                   type={showPwd ? 'text' : 'password'}
@@ -182,6 +173,18 @@ export const WelcomeLogin: React.FC = () => {
                 </button>
               </div>
             </label>
+
+            {mode === 'signin' && (
+              <div className="flex justify-end -mt-gutter-xs">
+                <button
+                  type="button"
+                  onClick={() => showToast('Password reset is coming soon. Ask your workspace owner for help.')}
+                  className="font-label text-label-md text-light-primary dark:text-dark-primary hover:underline"
+                >
+                  Forgot password?
+                </button>
+              </div>
+            )}
 
             <button
               type="submit"
