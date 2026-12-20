@@ -96,9 +96,12 @@ export const AddTransactionView: React.FC = () => {
           products: isBusiness ? products.map((p) => ({ name: p.name, unit: p.unit })) : [],
         }),
       });
-      const data = (await res.json()) as { items?: AiEntry[]; error?: string };
-      if (!res.ok || !Array.isArray(data.items)) {
-        throw new Error(data.error || 'The AI could not read that. Please try again.');
+      const data = (await res.json().catch(() => null)) as { items?: AiEntry[]; error?: string } | null;
+      if (!data || !res.ok || !Array.isArray(data.items)) {
+        const message = data?.error || (res.status === 404
+          ? 'The AI extraction service is not deployed yet. Please try again after the app updates.'
+          : 'The AI service returned an invalid response. Please try again.');
+        throw new Error(message);
       }
       const items = data.items;
       if (items.length === 0) {
