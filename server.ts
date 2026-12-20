@@ -1,4 +1,5 @@
 import express from 'express';
+import type { Request, Response } from 'express';
 import http from 'http';
 import dotenv from 'dotenv';
 import path from 'path';
@@ -56,7 +57,7 @@ function isoToday(): string {
  * the user to review. Nothing is saved here: the app shows the entries and
  * saves only what the user confirms.
  */
-app.post('/api/ai/extract-transaction', async (req, res) => {
+export const extractTransactionHandler = async (req: Request, res: Response) => {
   try {
     const sentence = typeof req.body?.sentence === 'string' ? req.body.sentence.trim().slice(0, 1000) : '';
     // Optional receipt photo: { mimeType, data } with data in base64.
@@ -241,7 +242,9 @@ Receipt photos: when a photo is attached it is a bill, receipt or invoice (print
     console.error('AI extraction error:', err);
     res.status(500).json({ error: 'The AI could not read that. Please try again or fill in the form yourself.' });
   }
-});
+};
+
+app.post('/api/ai/extract-transaction', extractTransactionHandler);
 
 async function startServer() {
   const httpServer = http.createServer(app);
@@ -269,4 +272,6 @@ async function startServer() {
   });
 }
 
-startServer();
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  startServer();
+}
